@@ -16,7 +16,7 @@ pshell run
 
 The script installs Quickshell and the programs pshell's features use, from the repos or the AUR (through yay or paru). Then it writes `~/.config/pshell/config.json`, puts the `pshell` command in `~/.local/bin`, and builds the AI usage helper. It is safe to run again. `--core` installs only what pshell itself needs, `--dry-run` shows what it would do, and `--help` lists the rest.
 
-`~/.local/bin` must be on your `PATH` for the last line to work. `pshell run` starts the shell in the foreground; it is the same as `qs -p ~/.config/quickshell/pshell`.
+`~/.local/bin` must be on your `PATH` for the last line to work. `pshell run` starts the shell in the foreground, with [settings that make it use less memory](wiki/getting-started.md#memory-use).
 
 To start it with Hyprland, add this to `hyprland.conf`:
 

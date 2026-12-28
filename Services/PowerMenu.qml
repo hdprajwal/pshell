@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "Proc.js" as Proc
 
 // Ending the session: lock, log out, suspend, reboot, power off.
 //
@@ -127,7 +128,10 @@ Singleton {
         }
         // sh -c, because the defaults contain `$USER` and a user's override
         // may contain anything else a shell understands.
-        Quickshell.execDetached(["sh", "-c", command]);
+        Quickshell.execDetached({
+            command: ["sh", "-c", command],
+            environment: Proc.userEnv()
+        });
     }
 
     // ---------------------------------------------------------------- panel

@@ -42,7 +42,7 @@ ln -s ~/.config/quickshell/pshell/bin/pshell ~/.local/bin/pshell
 pshell run
 ```
 
-`~/.local/bin` must be on your `PATH` for the last line to work. The symlink installs the `pshell` command, described [below](#the-pshell-command). `pshell run` starts the shell; it is the same as `qs -p ~/.config/quickshell/pshell`. You should see a bar at the top of the screen. Your settings live in `~/.config/pshell/config.json`, and the bar reloads by itself when you save it. See [Configuration](configuration.md).
+`~/.local/bin` must be on your `PATH` for the last line to work. The symlink installs the `pshell` command, described [below](#the-pshell-command). `pshell run` starts the shell, with [settings that make it use less memory](#memory-use). You should see a bar at the top of the screen. Your settings live in `~/.config/pshell/config.json`, and the bar reloads by itself when you save it. See [Configuration](configuration.md).
 
 ## Other programs
 
@@ -84,6 +84,21 @@ qs -p ~/.config/quickshell/pshell ipc call pshell.x y
 ```
 
 [Commands](commands.md) lists everything it can do.
+
+### Memory use
+
+Quickshell uses the jemalloc memory allocator. `pshell run` sets `MALLOC_CONF` so that it holds less memory it is not using:
+
+```sh
+MALLOC_CONF="narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never"
+```
+
+- Starting the shell with `qs -p ~/.config/quickshell/pshell` skips this. It works the same, but uses more memory.
+- It is only read at startup. A reload keeps it, and a change needs a restart of the shell.
+- If `MALLOC_CONF` is already set, `pshell run` uses your value. Set it to nothing for jemalloc's own defaults: `MALLOC_CONF= pshell run`.
+- If the shell crashes and Quickshell restarts it, it runs with jemalloc's defaults until the next `pshell run`.
+
+Programs you start from the shell do not get `MALLOC_CONF`, not even a value you set yourself. That covers script widgets, clicks, links and the updater. If one of them needs it, set it in the command: `"onClick": "MALLOC_CONF=narenas:4 blender"`. The small tools pshell runs for itself, such as `nmcli`, still get it, but they do not use jemalloc. A [QML widget](qml-widgets.md#writing-one) that starts programs in its own way passes it on too.
 
 ### Where it looks for the shell
 

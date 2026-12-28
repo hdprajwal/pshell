@@ -3,6 +3,13 @@
 // and bluetooth all come back empty. gtk3 makes it read the GTK icon theme,
 // which is where Papirus and friends are configured.
 //@ pragma Env QT_QPA_PLATFORMTHEME=gtk3
+// `pshell run` sets MALLOC_CONF for this process only. jemalloc has read it
+// by now, so clearing it here loses nothing and keeps it from the browser
+// that Qt.openUrlExternally starts. It does not reach Process or
+// execDetached: those use the environment Quickshell was started with, so
+// they need Proc.userEnv(). The cost is that a shell Quickshell restarts
+// after a crash runs without the options, until the next `pshell run`.
+//@ pragma Env MALLOC_CONF=
 //@ pragma UseQApplication
 
 import QtQuick
@@ -22,6 +29,7 @@ import qs.Widgets.Wallpaper as WallpaperLayer
 // `Notifications` too -- the bar widget -- and the keep-alive line below
 // must reach the qs.Services singleton, not the widget type.
 import qs.Widgets.Notifications as NotificationLayer
+import "Services/Proc.js" as Proc
 
 ShellRoot {
     id: shell
@@ -258,7 +266,10 @@ ShellRoot {
             readonly property var activePopout: PopoutManager.current
 
             function run(command) {
-                Quickshell.execDetached(["bash", "-lc", String(command)]);
+                Quickshell.execDetached({
+                    command: ["bash", "-lc", String(command)],
+                    environment: Proc.userEnv()
+                });
             }
 
             function showTooltip(target, text) {
