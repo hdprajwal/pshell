@@ -40,6 +40,11 @@ Panel {
 
     readonly property var btConnected: btOn ? Bluetooth.devices.values.filter(d => d.connected) : []
 
+    // Builds the service with the bar, as only the panel's sliders read it
+    // otherwise. `pshell brightness` has to answer before the first open, and
+    // the sliders need the devices listed by then to be laid out at full size.
+    readonly property var brightness: Brightness
+
     // Which tile's detail list is showing, "" for none.
     property string detail: ""
     // Which row of tiles owns the open list: the top pair or the bottom one.

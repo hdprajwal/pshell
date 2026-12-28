@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -103,5 +103,28 @@ test("nothing outside a lazy panel uses an id from inside it", () => {
             for (const line of outside.split("\n"))
                 assert.doesNotMatch(line, bare, `${name}: ${id} is inside the lazy content`);
         }
+    }
+});
+
+// A singleton is built the first time something reads it. One that only lazy
+// content reads has no IPC target until the panel is opened.
+test("a service with an IPC target is not left to the lazy content to build", () => {
+    const services = qmlFiles(join(repo, "Services"))
+        .filter(file => /\bIpcHandler\s*\{/.test(code(readFileSync(file, "utf8"))))
+        .map(file => basename(file, ".qml"));
+    assert.ok(services.includes("Brightness"));
+    // Handlers and functions only run later, so a mention in one does not count.
+    const atStartup = source => {
+        for (let b; (b = block(source, /^\s*(?:function\s+\w+\s*\(.*|on[A-Z]\w*:.*)\{$/m));)
+            source = source.slice(0, b.start) + source.slice(b.end);
+        return source.replace(/^\s*on[A-Z]\w*:.*$/gm, "");
+    };
+    const reads = (source, name) => new RegExp(`(?<![\\w.])${name}\\b(?!\\s*[:{])`).test(source);
+    const shell = atStartup(code(readFileSync(join(repo, "shell.qml"), "utf8")));
+    for (const { name, source } of panels) {
+        const inner = block(source, /^\s*content:\s*\w+\s*\{/m);
+        const outside = atStartup(source.slice(0, inner.start) + source.slice(inner.end));
+        for (const service of services.filter(s => reads(inner.text, s)))
+            assert.ok(reads(shell, service) || reads(outside, service), `${name}: only the lazy content reads ${service}`);
     }
 });
