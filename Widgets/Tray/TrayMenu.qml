@@ -45,7 +45,7 @@ PopupCard {
         popup.open = true;
     }
 
-    // The card fades out over 140ms (PopupCard keeps `visible` true for that
+    // The card fades out over 120ms (PopupCard keeps `visible` true for that
     // whole time), so resetting on close would swap the root menu in for a
     // live submenu mid-fade: a visible flash, and a resize if the two have
     // different geometry. Wait for the fade to actually finish.

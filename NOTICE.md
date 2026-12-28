@@ -2,7 +2,7 @@
 
 ## Omarchy
 
-`Ui/`, except the three files of pshell's own named below, and
+`Ui/`, except the four files of pshell's own named below, and
 `Commons/Border.qml` and `Commons/BorderGeometry.js` are taken from
 [Omarchy](https://github.com/basecamp/omarchy), copyright David Heinemeier
 Hansson, MIT licensed. The full licence text is in
@@ -35,8 +35,8 @@ optically centred canvas, so an Omarchy widget behaves exactly as before.
 `Ui/BarIcon.qml` is pshell's own, not Omarchy's: it draws a recoloured icon
 from the icon theme, which Omarchy has no equivalent for because it uses
 glyphs throughout. So are `Ui/MaterialIcon.qml`, which draws a glyph from the
-Material Symbols font below, and `Ui/FormSection.qml`, the titled card the
-settings app groups its rows on.
+Material Symbols font below, and `Ui/FormSection.qml` and `Ui/FormRow.qml`,
+the titled card the settings app groups its rows on and one of those rows.
 
 `Ui/KeyboardPanel.qml` and `Ui/PopupCard.qml` are modified. Both placed their
 card by measuring down from the top of the output — `barH + gap` for a top bar
@@ -48,11 +48,34 @@ has left over and the card offsets itself by `gap` alone. That also lets the
 bar keep its own clicks, so the mask and click-forwarding KeyboardPanel needed
 to reach past its own overlay are gone. Both also gained a
 `horizontalContentInset`, the mirror of the `verticalContentInset` they
-already had, for panels that size themselves from their content. Nothing
-either of them already exposed has changed.
+already had, for panels that size themselves from their content. While they
+fade out they take no input, so a click goes to whatever is underneath, and the
+fade is 120 ms where opening is 140. Nothing either of them already exposed has
+changed.
 
-`Ui/MultiSelect.qml` is modified. Its `optionsCommand` starts without the
-shell's own `MALLOC_CONF`, like every other command a widget picks.
+`Ui/Dropdown.qml`, `Ui/SearchableDropdown.qml`, `Ui/MultiSelect.qml` and
+`Ui/PanelSlider.qml` are modified. They carry the hunks of four later upstream
+fixes, and nothing else from those commits:
+
+- `c050166a6b48736d3edc7c53f972df755be37ef9`: a second click on the trigger of
+  any of the three lists closes it.
+- `431a00898cc70315fe108fd882bff3f2ced15a47`: `Dropdown` counts its padding in
+  the popup height.
+- `0ba7646112c5e4c4b21917cf0a94fbb59885df50`: `PanelSlider` places its track,
+  fill, ticks, knob and pointer on one scale, without the right-to-left part.
+- `703e2e63d69a6d23e61c17fe0cf6ee7b60679a32`: `PanelSlider` ignores a sideways
+  scroll. Only that line is taken.
+
+The rest of what differs in those files is pshell's own. `Dropdown` closes its
+list when it is hidden, `SearchableDropdown` shows its options as plain text,
+and `MultiSelect` starts its `optionsCommand` without the shell's own
+`MALLOC_CONF`, like every other command a widget picks.
+
+A few more files have small changes of pshell's own. `Ui/Button.qml`,
+`Ui/PanelHero.qml` and `Ui/PanelToolTip.qml` show text from other programs as
+plain text, `Ui/NumberField.qml` has a `revert()`, `Ui/WidgetButton.qml`
+follows the bar's font size, and `Ui/Panel.qml` registers its IPC target with
+`Services/PanelIpc.qml` so a call reaches the focused monitor.
 
 `Commons/Color.qml`, `Commons/Style.qml` and `Commons/Util.qml` are pshell's
 own. They implement the same interface as Omarchy's, but read pshell's
