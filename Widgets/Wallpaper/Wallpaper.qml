@@ -50,7 +50,6 @@ Variants {
         onWidthChanged: settle.restart()
         onHeightChanged: settle.restart()
         onDevicePixelRatioChanged: settle.restart()
-        Component.onDestruction: WallpaperDecode.dropScreen(modelData.name)
 
         Timer {
             id: settle

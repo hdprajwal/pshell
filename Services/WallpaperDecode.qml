@@ -32,11 +32,19 @@ Singleton {
         root.screens = next;
     }
 
-    // For a screen that went away. Another one can turn up under its name.
-    function dropScreen(name) {
-        const next = Object.assign({}, root.screens);
-        delete next[name];
-        root.screens = next;
+    // A screen that goes away takes its size with it: another one can turn up
+    // under the same name.
+    Connections {
+        target: Quickshell
+
+        function onScreensChanged() {
+            const next = {};
+            for (const screen of Quickshell.screens) {
+                if (root.screens[screen.name])
+                    next[screen.name] = root.screens[screen.name];
+            }
+            root.screens = next;
+        }
     }
 
     // The picture to load for `path` on that screen, in the shape
