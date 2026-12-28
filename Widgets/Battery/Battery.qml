@@ -168,13 +168,14 @@ Panel {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
         contentWidth: panel.fittedContentWidth((root.cfg.panelWidth || 360) + panel.horizontalContentInset)
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
 
             onMoveRequested: (dx, dy) => {
                 const delta = dx !== 0 ? dx : dy;

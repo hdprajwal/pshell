@@ -65,7 +65,11 @@ Panel {
     implicitHeight: button.implicitHeight
 
     // Scanning costs power, so it only runs while the panel is open.
-    onOpenedChanged: networkList.scan(root.opened)
+    onOpenedChanged: {
+        const content = root.opened ? panel.ensureContent() : panel.loadedContent;
+        if (content)
+            content.networkList.scan(root.opened);
+    }
 
     BarIconButton {
         id: button
@@ -93,13 +97,16 @@ Panel {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
         contentWidth: panel.fittedContentWidth(Style.space(280))
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
+            readonly property alias networkList: networkList
+
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
             onCloseRequested: root.close()
             onTabRequested: direction => root.switchPanel(direction)
 

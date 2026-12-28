@@ -67,6 +67,26 @@ PanelWindow {
 
   default property alias contentItem: contentHolder.children
 
+  // Lazy content. A panel that sets `content` to a Component gets it built
+  // the first time the panel opens instead of at shell startup, on every
+  // monitor, whether or not it is ever opened. It stays loaded after that,
+  // so reopening is instant and what it holds (scroll position, an edit in
+  // progress) survives a close. Code outside the content reaches into it
+  // through `loadedContent`, which is null until then, so anything that must
+  // run while the panel is closed (timers, data, IPC) belongs outside it.
+  // Panels that declare children directly are still built at startup.
+  property Component content: null
+  property bool contentRequested: false
+  readonly property Item loadedContent: contentLoader.item
+  readonly property real loadedContentHeight: contentLoader.item ? contentLoader.item.implicitHeight : 0
+
+  // Build the content without opening the panel, for callers that need to
+  // reach it first.
+  function ensureContent() {
+    if (content) contentRequested = true
+    return contentLoader.item
+  }
+
   readonly property var coordinatorKey: PopoutKey.coordinatorKey(owner, root)
   readonly property var anchorWindow: anchorItem ? anchorItem.QsWindow.window : null
   readonly property string barPos: bar ? bar.position : "top"
@@ -226,6 +246,7 @@ PanelWindow {
   // animation, which made ownership transfer to a sibling popup race.
   onOpenChanged: {
     if (open) {
+      if (content) contentRequested = true
       focusPrimed = false
       beginFocusPrime()
       if (focusTarget) Qt.callLater(function() {
@@ -364,6 +385,16 @@ PanelWindow {
       anchors.bottomMargin: card.contentBottomInset
       anchors.leftMargin: card.contentLeftInset
       opacity: root.popoutSwitching ? (root.open ? 1.0 : 0) : 1.0
+
+      Loader {
+        id: contentLoader
+        anchors.fill: parent
+        // Only when it holds the content. An empty Loader asking for focus
+        // would take it from a panel's own `focus: true` child.
+        focus: !!root.content
+        active: !!root.content && (root.open || root.contentRequested)
+        sourceComponent: root.content
+      }
 
       Behavior on opacity {
         enabled: root.popoutSwitching

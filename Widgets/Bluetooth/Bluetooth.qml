@@ -36,7 +36,11 @@ Panel {
     implicitHeight: button.implicitHeight
 
     // Discovery costs power, so it only runs while the panel is open.
-    onOpenedChanged: deviceList.discover(root.opened)
+    onOpenedChanged: {
+        const content = root.opened ? panel.ensureContent() : panel.loadedContent;
+        if (content)
+            content.deviceList.discover(root.opened);
+    }
 
     BarIconButton {
         id: button
@@ -68,13 +72,16 @@ Panel {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
         contentWidth: panel.fittedContentWidth(Style.space(280))
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
+            readonly property alias deviceList: deviceList
+
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
             onCloseRequested: root.close()
             onTabRequested: direction => root.switchPanel(direction)
 

@@ -92,13 +92,15 @@ BarIndicator {
         const at = new Date(Date.now() + 60 * 60000);
         const minutes = Math.ceil(at.getMinutes() / 15) * 15;
         at.setMinutes(minutes, 0, 0);
-        hourField.value = at.getHours();
-        minuteField.value = at.getMinutes();
+        const content = panel.ensureContent();
+        content.hourField.value = at.getHours();
+        content.minuteField.value = at.getMinutes();
     }
 
     function startClock() {
-        const hh = String(hourField.value).padStart(2, "0");
-        const mm = String(minuteField.value).padStart(2, "0");
+        const content = panel.ensureContent();
+        const hh = String(content.hourField.value).padStart(2, "0");
+        const mm = String(content.minuteField.value).padStart(2, "0");
         IdleInhibit.untilClock(hh + ":" + mm);
         root.untilOpen = false;
     }
@@ -124,13 +126,17 @@ BarIndicator {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
         contentWidth: panel.fittedContentWidth(Style.space(300))
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
+            readonly property alias hourField: hourField
+            readonly property alias minuteField: minuteField
+
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
             onCloseRequested: root.close()
 
             Column {

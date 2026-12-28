@@ -40,19 +40,21 @@ Panel {
 
     readonly property var btConnected: btOn ? Bluetooth.devices.values.filter(d => d.connected) : []
 
+    // Builds the service with the bar, as only the panel's sliders read it
+    // otherwise. `pshell brightness` has to answer before the first open, and
+    // the sliders need the devices listed by then to be laid out at full size.
+    readonly property var brightness: Brightness
+
     // Which tile's detail list is showing, "" for none.
     property string detail: ""
     // Which row of tiles owns the open list: the top pair or the bottom one.
     readonly property int detailRow: detail === "sink" || detail === "source" ? 1 : 0
-    // The list plus the Flickable's margins on both sides, exactly. Any less
-    // and a list that fits scrolls by the difference, and its last row --
-    // the active device's outline, with no apps playing -- is cut off.
-    readonly property int detailHeight: detail === "" ? 0 : Math.min(Style.space(320), detailColumn.implicitHeight + 2 * Style.spacing.lg)
 
     function showDetail(name) {
         detail = detail === name ? "" : name;
-        netList.scan(detail === "wifi");
-        btList.discover(detail === "bluetooth");
+        const content = panel.ensureContent();
+        content.netList.scan(detail === "wifi");
+        content.btList.discover(detail === "bluetooth");
     }
 
     // Reports the things people glance at the bar for. Bluetooth only earns
@@ -115,17 +117,18 @@ Panel {
     function runAction(id, override) {
         const action = PowerMenu.actionFor(id);
         if (action && action.confirms) {
+            const dialog = panel.ensureContent().confirm;
             root.pendingId = id;
             root.pendingOverride = override;
-            confirm.message = action.question;
+            dialog.message = action.question;
             // Cancel, not Confirm. The dialog's own default lands on the
             // right-hand button, which for a destructive question means
             // Return powers the machine off without reading it.
-            confirm.selectedIndex = 0;
-            confirm.opened = true;
+            dialog.selectedIndex = 0;
+            dialog.opened = true;
             Qt.callLater(function () {
-                if (confirm.opened)
-                    confirm.forceActiveFocus();
+                if (dialog.opened)
+                    dialog.forceActiveFocus();
             });
             return;
         }
@@ -137,10 +140,13 @@ Panel {
         if (opened) {
             uptimeProc.running = true;
         } else {
-            confirm.opened = false;
             detail = "";
-            netList.scan(false);
-            btList.discover(false);
+            const content = panel.loadedContent;
+            if (content) {
+                content.confirm.opened = false;
+                content.netList.scan(false);
+                content.btList.discover(false);
+            }
         }
     }
 
@@ -189,13 +195,23 @@ Panel {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
         contentWidth: panel.fittedContentWidth(root.panelWidth + panel.horizontalContentInset)
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
+            readonly property alias confirm: confirm
+            readonly property alias netList: netList
+            readonly property alias btList: btList
+
+            // The list plus the Flickable's margins on both sides, exactly. Any less
+            // and a list that fits scrolls by the difference, and its last row --
+            // the active device's outline, with no apps playing -- is cut off.
+            readonly property int detailHeight: root.detail === "" ? 0 : Math.min(Style.space(320), detailColumn.implicitHeight + 2 * Style.spacing.lg)
+
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
             // The dialog wants Left/Right and Return for its two buttons, not
             // this panel's cursor movement -- the same rule the search fields
             // follow.
@@ -442,7 +458,7 @@ Panel {
                     Item {
                         id: topSlot
                         width: parent.width
-                        height: root.detailRow === 0 ? root.detailHeight : 0
+                        height: root.detailRow === 0 ? keyCatcher.detailHeight : 0
                         visible: height > 0
                     }
 
@@ -476,7 +492,7 @@ Panel {
                     Item {
                         id: bottomSlot
                         width: parent.width
-                        height: root.detailRow === 1 ? root.detailHeight : 0
+                        height: root.detailRow === 1 ? keyCatcher.detailHeight : 0
                         visible: height > 0
                     }
                 }
@@ -563,95 +579,95 @@ Panel {
                     root.close();
                 }
             }
-        }
-    }
 
-    // The open list. One instance, reparented into the slot under whichever
-    // row owns it, so switching tiles moves the panel rather than rebuilding
-    // it and restarting whatever scan is running inside.
-    Rectangle {
-        parent: root.detailRow === 1 ? bottomSlot : topSlot
-        anchors.fill: parent
-        visible: root.detail !== ""
-        radius: Style.cornerRadius
-        color: Style.normalFill
-        clip: true
+            // The open list. One instance, reparented into the slot under whichever
+            // row owns it, so switching tiles moves the panel rather than rebuilding
+            // it and restarting whatever scan is running inside.
+            Rectangle {
+                parent: root.detailRow === 1 ? bottomSlot : topSlot
+                anchors.fill: parent
+                visible: root.detail !== ""
+                radius: Style.cornerRadius
+                color: Style.normalFill
+                clip: true
 
-        Flickable {
-            anchors.fill: parent
-            anchors.margins: Style.spacing.lg
-            contentWidth: width
-            contentHeight: detailColumn.implicitHeight
-            clip: true
-            interactive: contentHeight > height
-            boundsBehavior: Flickable.StopAtBounds
+                Flickable {
+                    anchors.fill: parent
+                    anchors.margins: Style.spacing.lg
+                    contentWidth: width
+                    contentHeight: detailColumn.implicitHeight
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
 
-            Item {
-                id: detailColumn
-                width: parent.width
-                implicitHeight: {
-                    if (root.detail === "wifi")
-                        return wifiPane.implicitHeight;
-                    if (root.detail === "bluetooth")
-                        return btList.implicitHeight;
-                    if (root.detail === "sink")
-                        return sinkList.implicitHeight;
-                    return sourceList.implicitHeight;
-                }
+                    Item {
+                        id: detailColumn
+                        width: parent.width
+                        implicitHeight: {
+                            if (root.detail === "wifi")
+                                return wifiPane.implicitHeight;
+                            if (root.detail === "bluetooth")
+                                return btList.implicitHeight;
+                            if (root.detail === "sink")
+                                return sinkList.implicitHeight;
+                            return sourceList.implicitHeight;
+                        }
 
-                // The container outlived the "Network settings" button it was
-                // added for, and it stays: keying visibility off root.detail
-                // rather than off `netList.visible` keeps the size an input
-                // rather than a value the pane also sets.
-                Column {
-                    id: wifiPane
-                    width: detailColumn.width
-                    visible: root.detail === "wifi"
-                    spacing: Style.spacing.md
+                        // The container outlived the "Network settings" button it was
+                        // added for, and it stays: keying visibility off root.detail
+                        // rather than off `netList.visible` keeps the size an input
+                        // rather than a value the pane also sets.
+                        Column {
+                            id: wifiPane
+                            width: detailColumn.width
+                            visible: root.detail === "wifi"
+                            spacing: Style.spacing.md
 
-                    // The password prompt is its own KeyboardPanel and takes
-                    // its screen and placement from these two. Without the
-                    // bar it never claims the popout slot, so this panel
-                    // stays open underneath it; without an anchor it has no
-                    // screen and draws in the top-left corner. The bar button
-                    // is the anchor because it lives on this panel's monitor,
-                    // which is the same choice the Network widget makes.
-                    NetworkList {
-                        id: netList
-                        bar: root.bar
-                        anchorItem: button
-                        rowWidth: wifiPane.width
-                    }
-                }
+                            // The password prompt is its own KeyboardPanel and takes
+                            // its screen and placement from these two. Without the
+                            // bar it never claims the popout slot, so this panel
+                            // stays open underneath it; without an anchor it has no
+                            // screen and draws in the top-left corner. The bar button
+                            // is the anchor because it lives on this panel's monitor,
+                            // which is the same choice the Network widget makes.
+                            NetworkList {
+                                id: netList
+                                bar: root.bar
+                                anchorItem: button
+                                rowWidth: wifiPane.width
+                            }
+                        }
 
-                BluetoothList {
-                    id: btList
-                    visible: root.detail === "bluetooth"
-                    rowWidth: detailColumn.width
-                }
+                        BluetoothList {
+                            id: btList
+                            visible: root.detail === "bluetooth"
+                            rowWidth: detailColumn.width
+                        }
 
-                AudioDeviceList {
-                    id: sinkList
-                    visible: root.detail === "sink"
-                    bar: root.bar
-                    rowWidth: detailColumn.width
-                    settingsCommand: root.cfg.audioSettings || ""
-                    onRunRequested: command => {
-                        root.run(command);
-                        root.close();
-                    }
-                }
+                        AudioDeviceList {
+                            id: sinkList
+                            visible: root.detail === "sink"
+                            bar: root.bar
+                            rowWidth: detailColumn.width
+                            settingsCommand: root.cfg.audioSettings || ""
+                            onRunRequested: command => {
+                                root.run(command);
+                                root.close();
+                            }
+                        }
 
-                AudioDeviceList {
-                    id: sourceList
-                    visible: root.detail === "source"
-                    input: true
-                    bar: root.bar
-                    rowWidth: detailColumn.width
-                    settingsCommand: root.cfg.audioSettings || ""
-                    onRunRequested: command => {
-                        root.run(command);
-                        root.close();
+                        AudioDeviceList {
+                            id: sourceList
+                            visible: root.detail === "source"
+                            input: true
+                            bar: root.bar
+                            rowWidth: detailColumn.width
+                            settingsCommand: root.cfg.audioSettings || ""
+                            onRunRequested: command => {
+                                root.run(command);
+                                root.close();
+                            }
+                        }
                     }
                 }
             }

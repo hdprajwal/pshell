@@ -33,6 +33,7 @@ Panel {
     readonly property int interval: (cfg.interval || 10) * 1000
     readonly property bool showName: cfg.showName === true
     readonly property int maxNodes: cfg.maxNodes || 8
+    readonly property int panelWidth: Math.round(Style.font.body * 26)
 
     readonly property string backendState: String(status.BackendState || "")
     readonly property bool running: backendState === "Running"
@@ -290,13 +291,14 @@ Panel {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
-        contentWidth: panel.fittedContentWidth(column.panelWidth + panel.horizontalContentInset)
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        focusTarget: panel.loadedContent
+        contentWidth: panel.fittedContentWidth(root.panelWidth + panel.horizontalContentInset)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
             // Both a plain text field and the exit-node dropdown's embedded
             // search field want ordinary typing, not j/k turned into panel
             // navigation. Same rule the dropdowns themselves document for
@@ -312,12 +314,10 @@ Panel {
                 anchors.top: parent.top
                 spacing: Style.spacing.xxl
 
-                readonly property int panelWidth: Math.round(Style.font.body * 26)
-
                 // Header: the state, who you are, and the one action that
                 // matters.
                 PanelHero {
-                    width: column.panelWidth
+                    width: root.panelWidth
                     foreground: Commons.Color.popups.text
                     iconComponent: Component {
                         BarIcon {
@@ -345,7 +345,7 @@ Panel {
                 }
 
                 PanelSeparator {
-                    width: column.panelWidth
+                    width: root.panelWidth
                     foreground: Commons.Color.popups.text
                 }
 
@@ -354,7 +354,7 @@ Panel {
                 // z-ordering, and unlike the panel itself it does not have to
                 // reason about layer-shell focus.
                 Column {
-                    width: column.panelWidth
+                    width: root.panelWidth
                     spacing: Style.spacing.sm
 
                     PanelSectionHeader {
@@ -364,7 +364,7 @@ Panel {
 
                     SearchableDropdown {
                         id: exitDropdown
-                        width: column.panelWidth
+                        width: root.panelWidth
                         showLabel: false
                         foreground: Commons.Color.popups.text
                         background: Commons.Color.popups.background
@@ -377,7 +377,7 @@ Panel {
                 }
 
                 PanelSeparator {
-                    width: column.panelWidth
+                    width: root.panelWidth
                     foreground: Commons.Color.popups.text
                 }
 
@@ -386,7 +386,7 @@ Panel {
                 // something on another machine and do not want to wait out a
                 // poll.
                 Column {
-                    width: column.panelWidth
+                    width: root.panelWidth
                     spacing: Style.spacing.sm
 
                     PanelSectionHeader {
@@ -395,12 +395,12 @@ Panel {
                     }
 
                     Row {
-                        width: column.panelWidth
+                        width: root.panelWidth
                         spacing: Style.spacing.sm
 
                         TextField {
                             id: searchField
-                            width: column.panelWidth - refreshButton.width - parent.spacing
+                            width: root.panelWidth - refreshButton.width - parent.spacing
                             text: root.query
                             placeholderText: "Search devices..."
                             foreground: Commons.Color.popups.text
@@ -459,7 +459,7 @@ Panel {
                     }
 
                     Column {
-                        width: column.panelWidth
+                        width: root.panelWidth
                         spacing: Style.spacing.sm
 
                         Repeater {
@@ -468,7 +468,7 @@ Panel {
                             TailscaleDevice {
                                 required property var modelData
 
-                                width: column.panelWidth
+                                width: root.panelWidth
                                 device: modelData
                                 isSelf: String(modelData.ID || "") === root.selfId
                                 owner: root.ownerOf(modelData)
@@ -496,7 +496,7 @@ Panel {
 
                 Column {
                     visible: root.health.length > 0
-                    width: column.panelWidth
+                    width: root.panelWidth
                     spacing: Style.spacing.xs
 
                     PanelSectionHeader {
@@ -510,7 +510,7 @@ Panel {
                         Row {
                             required property string modelData
 
-                            width: column.panelWidth
+                            width: root.panelWidth
                             spacing: Style.spacing.sm
 
                             BarIcon {
@@ -521,7 +521,7 @@ Panel {
                             }
 
                             Text {
-                                width: column.panelWidth - Style.font.body - Style.spacing.sm
+                                width: root.panelWidth - Style.font.body - Style.spacing.sm
                                 wrapMode: Text.Wrap
                                 textFormat: Text.PlainText
                                 text: parent.modelData
@@ -536,7 +536,7 @@ Panel {
 
                 Text {
                     visible: root.lastError !== ""
-                    width: column.panelWidth
+                    width: root.panelWidth
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
                     text: root.lastError
