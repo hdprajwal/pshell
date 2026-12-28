@@ -68,6 +68,12 @@ pshell makes them with `vipsthumbnail` (from libvips) if it is installed, or Ima
 
 With neither installed, there are no thumbnails. The grid shows empty tiles, and the carousel loads the full images, which is slow on a big folder.
 
+## Memory use
+
+pshell loads the wallpaper at the size of your screen, not at the size of the file. A 5760x3840 picture takes 88 MB at its own size and about 10 MB on a 1920x1080 screen. The scale and rotation of the screen are counted, so it stays sharp. A picture smaller than the screen is loaded at its own size. Once a fade ends, the old picture is let go.
+
+pshell reads the size of the file first, with `magick` or `vipsheader` (from libvips). With neither installed, the picture is loaded at its own size, which uses more memory.
+
 ## The lockscreen
 
-The lockscreen uses the same wallpaper by default, blurred and dimmed. See [Lockscreen](lockscreen.md#settings).
+The lockscreen uses the same wallpaper by default, blurred and dimmed. It then shares the picture the desktop has already loaded. See [Lockscreen](lockscreen.md#settings).

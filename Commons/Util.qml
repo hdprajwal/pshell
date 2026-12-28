@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import "../Services/Proc.js" as Proc
 
 // Pure helpers. No state. Names and behaviour match Omarchy's qs.Commons.Util
 // so widgets written for Omarchy resolve their imports here unchanged.
@@ -53,7 +54,10 @@ QtObject {
     }
 
     function execDetached(command) {
-        Quickshell.execDetached(["bash", "-lc", command]);
+        Quickshell.execDetached({
+            command: ["bash", "-lc", command],
+            environment: Proc.userEnv()
+        });
     }
 
     // The text-editing keys every searchable panel's filter shares:

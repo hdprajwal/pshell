@@ -130,6 +130,16 @@ The two halves work differently:
 - **Microphone.** A recording is a Pipewire stream, so pshell hears about it at once and shows the program's name.
 - **Camera.** Most programs open `/dev/videoN` directly, which sends no event. pshell checks every `interval` seconds, so the dot can be that late. It can tell the camera is in use, but not by which program.
 
+For a USB camera the check costs almost nothing while nothing is using it. In these cases each check runs `fuser`, which looks through every open file and uses more CPU:
+
+- A camera is open.
+- Another program holds the camera's `/dev/mediaN`. PipeWire's libcamera plugin may do this all the time.
+- You have a camera that is not a plain USB one, such as OBS's virtual camera.
+
+Raise `interval` if that matters to you.
+
+For a camera that is not a plain USB one, pshell cannot see use by another user, by root, or by a program that hides its open files. If it cannot check a camera at all, because `fuser` is not installed, the dot stays off and pshell writes a warning to its log.
+
 Set `showCamera` to `false` to stop checking the camera.
 
 ## idleInhibitor
@@ -238,7 +248,7 @@ Charge and time remaining, with a power profile picker in the panel.
 
 Left click opens the panel. Right click shows or hides the percentage until the next restart.
 
-A low battery sends a notification at 20%, then again at 15%, 10% and 5%. Each one is sent once, and plugging in the charger starts it over. From 10% down the notification stays up until you dismiss it. This works with or without the widget on the bar.
+A low battery sends a notification at 20%, then again at 15%, 10% and 5%. Each one is sent once, so a loose plug does not repeat it. Charging above 20% starts them all over, and a smaller charge starts over any step the battery is now at least 5 points above. After a charge while the machine slept, the 20% one needs 25%. From 10% down the notification stays up until you dismiss it. This works with or without the widget on the bar.
 
 ## network
 

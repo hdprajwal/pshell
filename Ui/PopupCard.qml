@@ -67,7 +67,20 @@ PanelWindow {
     WlrLayershell.namespace: "pshell:popup-card"
     // Top rather than Overlay: on Overlay this sits above other shells'
     // dialogs and its dismissal layer swallows clicks meant for them.
-    WlrLayershell.layer: WlrLayer.Top
+    //
+    // A closing card does move to Overlay for its fade. It takes no input by
+    // then (see the mask), and Hyprland only works out again what is under a
+    // still pointer when a surface changes layer or unmaps, not when its mask
+    // changes. Without the move a second click on the same spot would still
+    // go to the closing card. A hover card never had the pointer to give back,
+    // and a card closed by another panel stays on Top so that it fades out
+    // under that panel. Top while hidden too, because Hyprland ignores a layer
+    // change that comes with the map.
+    //
+    // The cost: a card that a fullscreen window was covering shows over that
+    // window for its fade.
+    readonly property bool _replaced: !!bar && !!bar.activePopout && bar.activePopout !== coordinatorKey
+    WlrLayershell.layer: open || !visible || _replaced || triggerMode === "hover" ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     anchors {
@@ -78,8 +91,10 @@ PanelWindow {
     }
 
     // A hover-driven card must never take a click that was meant for the
-    // window behind it.
-    mask: root.triggerMode === "hover" ? emptyRegion : null
+    // window behind it, and neither must a closing one while it fades out.
+    // An open click-driven card needs the whole surface, which is what null
+    // gives it, so that a click outside the card dismisses it.
+    mask: root.open && root.triggerMode !== "hover" ? null : emptyRegion
 
     Region {
         id: emptyRegion
@@ -259,8 +274,9 @@ PanelWindow {
         opacity: root.open ? 1.0 : 0
 
         Behavior on opacity {
+            id: fade
             NumberAnimation {
-                duration: 140
+                duration: fade.targetValue > 0 ? 140 : 120
                 easing.type: Easing.OutCubic
             }
         }

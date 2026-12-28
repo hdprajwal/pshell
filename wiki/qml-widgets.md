@@ -63,6 +63,8 @@ BarWidget {
 
 Changes to a widget's files show up the next time the shell starts or reloads.
 
+To start a program, call `root.bar.run("some command")`. It keeps the shell's own [memory settings](getting-started.md#memory-use) away from the program. If the widget uses its own `Process` or `Quickshell.execDetached`, the program gets them. That only matters for a program that uses jemalloc. To remove them, add `environment: ({ MALLOC_CONF: null })`.
+
 ## Omarchy widgets
 
 The manifest format above is Omarchy's. pshell ships `Commons` and `Ui` modules with the same type and token names, so an Omarchy bar widget's `import qs.Commons` and `import qs.Ui` load pshell's versions instead. Clone one in and it runs:

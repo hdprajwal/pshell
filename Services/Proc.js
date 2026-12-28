@@ -27,3 +27,17 @@
 function supervised(argv) {
     return ["sh", "-c", 'command -v setpriv >/dev/null 2>&1 && exec setpriv --pdeathsig TERM -- "$@"; exec "$@"', "sh"].concat(argv);
 }
+
+// The environment for a program the user or a widget picked: the shell's own,
+// without the allocator options `pshell run` gives it. null removes a variable.
+//
+// Quickshell starts children with the environment it was started with, so
+// without this they inherit MALLOC_CONF, and a program that uses jemalloc too
+// (blender, say) would run with settings chosen for a bar. The helpers pshell
+// runs for itself do not use jemalloc and do not need it.
+//
+// It also drops a MALLOC_CONF the user set. Nothing here can tell the two
+// apart, and a command can set its own.
+function userEnv() {
+    return { MALLOC_CONF: null };
+}

@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Proc.js" as Proc
 import "Updates.js" as Model
 
 // Pending package updates, as arch-update sees them.
@@ -117,7 +118,10 @@ Singleton {
         // it fails quietly and the window opens however the compositor likes.
         const rule = Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? Model.floatRule(root.appId, Config.updates.float) : "";
         const argv = Model.terminalArgv(root.terminalChoice.argv, root.appId, "System update", [root.tool]);
-        Quickshell.execDetached(["sh", "-c", 'if [ -n "$1" ]; then hyprctl eval "$1" >/dev/null 2>&1; fi; shift; exec "$@"', "pshell-updates", rule].concat(argv));
+        Quickshell.execDetached({
+            command: ["sh", "-c", 'if [ -n "$1" ]; then hyprctl eval "$1" >/dev/null 2>&1; fi; shift; exec "$@"', "pshell-updates", rule].concat(argv),
+            environment: Proc.userEnv()
+        });
         // The updater takes its lock once it is up. Asked a moment later,
         // since on the first run after boot there is no lock file yet for
         // the watch below to see change.

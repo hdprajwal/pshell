@@ -90,3 +90,38 @@ test("Nm's queue recovers from an nmcli that never starts", () => {
   const source = readFileSync(join(repo, "Services/Nm.qml"), "utf8");
   assert.match(source, /onRunningChanged:\s*\{\s*if \(!worker\.running && root\._busy\)\s*root\._finish\(/);
 });
+
+// `pshell run` starts the shell with MALLOC_CONF set. Quickshell hands its
+// children the environment it was started with, so a program the user picked
+// gets those options too unless the launch takes them out.
+test("userEnv takes the shell's allocator options out", () => {
+  // null is how Quickshell spells "remove this variable".
+  assert.deepEqual(Proc.userEnv(), { MALLOC_CONF: null });
+});
+
+test("programs the user picked start with userEnv", () => {
+  // How many launches in each file run something the user or a widget chose.
+  // pshell's own helpers (nmcli, hyprctl and so on) do not use jemalloc and
+  // are left alone.
+  const launches = {
+    "shell.qml": 1,
+    "Commons/Util.qml": 1,
+    "Services/Nm.qml": 1,
+    "Services/PowerMenu.qml": 1,
+    "Services/Updates.qml": 1,
+    "Ui/MultiSelect.qml": 1,
+    "Widgets/ControlCenter/ControlCenter.qml": 1,
+    "Widgets/ProcWidget/ProcWidget.qml": 3,
+  };
+  for (const [file, count] of Object.entries(launches)) {
+    const source = readFileSync(join(repo, file), "utf8");
+    assert.equal(source.match(/environment: Proc\.userEnv\(\)/g)?.length, count, file);
+  }
+});
+
+test("links open without the shell's allocator options", () => {
+  // Qt.openUrlExternally takes no environment. It uses the shell's current
+  // one, which is the one a pragma changes.
+  const source = readFileSync(join(repo, "shell.qml"), "utf8");
+  assert.match(source, /^\/\/@ pragma Env MALLOC_CONF=$/m);
+});
