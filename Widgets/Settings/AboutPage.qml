@@ -16,7 +16,7 @@ SettingsPage {
     // make a settings page depend on a tool most machines do not have, and on
     // it not changing its layout.
     //
-    // Read once, when you open the page. Nothing here changes fast enough to
+    // Read each time you open the page. Nothing here changes fast enough to
     // poll for, and a settings window nobody has opened should cost nothing --
     // the same reason SettingsApp builds the window behind a LazyLoader.
     property var sys: ({})
@@ -99,8 +99,16 @@ emit memory "$(free -h --si 2>/dev/null | awk \'/^Mem:/{print $3" / "$2}\')"'
         page.sys = next;
     }
 
+    // Uptime and memory would otherwise stay as they were on the first visit.
+    // The old facts stay up until the new ones land, so nothing flickers.
+    onOnScreenChanged: if (onScreen)
+        probeRun.running = true
+    Component.onCompleted: if (onScreen)
+        probeRun.running = true
+
     Process {
-        running: true
+        id: probeRun
+
         command: ["sh", "-c", page.probe]
         stdout: StdioCollector {
             onStreamFinished: page.apply(text)

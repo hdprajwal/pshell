@@ -103,11 +103,17 @@ SettingsPage {
             FormRow {
                 label: "Scheme"
 
+                // Picking an option assigns to `value`, which ends its binding,
+                // and the page is not rebuilt to restore it. Bound again, the
+                // row keeps following `pshell theme setScheme`.
                 Dropdown {
                     showLabel: false
                     options: page.schemeOptions()
                     value: Config.matugenScheme
-                    onChanged: v => Theme.setScheme(v)
+                    onChanged: v => {
+                        Theme.setScheme(v);
+                        value = Qt.binding(() => Config.matugenScheme);
+                    }
                 }
             }
 
@@ -118,7 +124,10 @@ SettingsPage {
                     showLabel: false
                     options: Theme.prefers
                     value: Config.matugenPrefer
-                    onChanged: v => Theme.setPrefer(v)
+                    onChanged: v => {
+                        Theme.setPrefer(v);
+                        value = Qt.binding(() => Config.matugenPrefer);
+                    }
                 }
             }
         }

@@ -32,6 +32,17 @@ SettingsPage {
 
     readonly property bool fixed: Config.weather.hasCoordinates
 
+    // Leaving the tab puts the fields back to what is saved: anything typed
+    // and not entered is dropped. Bound again rather than just set, because
+    // "Use name" assigns to the coordinate fields, which ends their bindings.
+    onVisibleChanged: {
+        if (visible)
+            return;
+        locationField.text = Qt.binding(() => Config.weather.location);
+        latitudeField.text = Qt.binding(() => page.fixed ? String(Config.weather.latitude) : "");
+        longitudeField.text = Qt.binding(() => page.fixed ? String(Config.weather.longitude) : "");
+    }
+
     FormSection {
         title: "Place"
         // Resolved through Open-Meteo's geocoder once and then remembered;

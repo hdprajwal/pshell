@@ -55,29 +55,63 @@ FloatingWindow {
         width: Style.spacing.hairline
     }
 
-    // The Loader is back. It was removed when About became the only page --
-    // a switch over one case is ceremony -- and returns now that there are
-    // three. A later phase's page is one sidebar entry, one tab id and one
-    // case here; the default is About so an id this build does not know
-    // still lands somewhere rather than on a blank pane.
-    Loader {
+    // Every page there is, by tab id. A later phase's page is one sidebar
+    // entry, one tab id and one line here. An id this build does not know
+    // still lands on About rather than on a blank pane.
+    readonly property var pages: ({
+            wallpaper: wallpaperPage,
+            theme: themePage,
+            notifications: notificationsPage,
+            weather: weatherPage,
+            about: aboutPage
+        })
+    readonly property string shownTab: SettingsApp.currentTab in pages ? SettingsApp.currentTab : "about"
+
+    // A page is built the first time its tab is chosen and then kept, hidden,
+    // for as long as the window is. A single Loader swapping pages rebuilt
+    // one on every switch, which held up the UI thread -- the bar's too --
+    // for up to 80ms each time.
+    //
+    // The price is that a page no longer starts afresh when you come back to
+    // it. SettingsPage has the two things a page needs for that: `visible`
+    // going false is where it drops an unfinished edit, and `onScreen` is
+    // what work nobody can see should wait for.
+    Item {
+        id: pane
+
         anchors.left: divider.right
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
-        sourceComponent: {
-            switch (SettingsApp.currentTab) {
-            case "wallpaper":
-                return wallpaperPage;
-            case "theme":
-                return themePage;
-            case "notifications":
-                return notificationsPage;
-            case "weather":
-                return weatherPage;
-            default:
-                return aboutPage;
+        // Where the keyboard rests when no page has claimed it. Hiding an
+        // item does not take focus off it, so without this the keys would
+        // still go to a field on the page you just left.
+        Item {
+            id: rest
+        }
+
+        Repeater {
+            model: Object.keys(win.pages)
+
+            Loader {
+                required property string modelData
+
+                readonly property bool current: win.shownTab === modelData
+                property bool seen: false
+
+                // Let go of the pane while hidden: the page keeps its size,
+                // and dragging the window's edge lays out one page, not five.
+                anchors.fill: current ? parent : undefined
+                visible: current
+                active: current || seen
+                sourceComponent: win.pages[modelData]
+
+                onLoaded: seen = true
+                // The page hears about this first, so an edit it wants to
+                // drop is gone before losing focus could save it.
+                onVisibleChanged: if (!visible)
+                    rest.forceActiveFocus()
             }
         }
     }

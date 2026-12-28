@@ -23,6 +23,16 @@ Column {
   signal modified(int value)
   signal hovered(bool on)
 
+  // Throws away digits typed but not yet entered. The field reads them back
+  // when it loses focus, so without this there is no way to leave it without
+  // saving.
+  function revert() {
+    // From the value: displayText already holds what was typed. Setting the
+    // text corrects displayText too, and then the two can be bound again.
+    spin.contentItem.text = spin.textFromValue(spin.value, spin.locale)
+    spin.contentItem.text = Qt.binding(() => spin.displayText)
+  }
+
   spacing: Style.spacing.md
 
   Text {

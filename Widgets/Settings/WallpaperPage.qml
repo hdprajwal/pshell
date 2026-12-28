@@ -153,8 +153,13 @@ SettingsPage {
         Wallpaper.set(Wallpaper.entries[index]);
     }
 
-    // Open on the page holding the wallpaper that is up, cursor on it.
+    // Open on the page holding the wallpaper that is up, cursor on it. Not
+    // while another tab is showing: this takes the keyboard, and coming back
+    // to the tab runs it again anyway.
     function sync() {
+        if (!onScreen)
+            return;
+        _lastPointer = Qt.point(-1, -1);
         cursor = Math.max(0, Wallpaper.entries.indexOf(Wallpaper.current));
         keyboardUsed = false;
         reposition();
@@ -238,7 +243,8 @@ SettingsPage {
         if (!_cancelEdit && dirField.text !== (Config.data.wallpaperDir || "~/wallpapers"))
             Config.set("wallpaperDir", dirField.text);
         editingDir = false;
-        keys.forceActiveFocus();
+        if (onScreen)
+            keys.forceActiveFocus();
     }
 
     Component.onCompleted: Qt.callLater(page.sync)
@@ -254,15 +260,18 @@ SettingsPage {
         }
     }
 
-    // The window is hidden, not destroyed, so this page can outlive a close.
-    // Reopening it should land on the current wallpaper like a fresh open.
-    Connections {
-        target: SettingsApp
+    // This page outlives both a tab switch and a closed window. Coming back
+    // from either should land on the current wallpaper like a fresh open.
+    onOnScreenChanged: if (onScreen)
+        Qt.callLater(page.sync)
 
-        function onVisibleChanged() {
-            if (SettingsApp.visible)
-                Qt.callLater(page.sync);
-        }
+    // Switching tabs with the directory field open is Escape, not Enter: a
+    // half-typed path must not become the wallpaper directory.
+    onVisibleChanged: {
+        if (visible || !editingDir)
+            return;
+        _cancelEdit = true;
+        finishEdit();
     }
 
     Item {
@@ -604,10 +613,8 @@ SettingsPage {
                             // never the original. Decoding a directory of 4K
                             // PNGs here, even with a small sourceSize, queued
                             // them all on Qt's single image thread -- most of
-                            // twenty seconds for this grid, paid again on
-                            // every visit, because the settings window
-                            // rebuilds the page each time its tab is chosen.
-                            // The thumbnails are made once, in parallel, by
+                            // twenty seconds for this grid. The thumbnails
+                            // are made once, in parallel, by
                             // Services/wallpaper-thumbs.sh, and load near
                             // instantly. Until one exists the plate shows.
                             Image {
