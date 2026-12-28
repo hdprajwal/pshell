@@ -1,9 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.Components
 import qs.Services
 import qs.Commons
 import qs.Commons as Commons
+import "../../Services/WallpaperDecode.js" as Decode
 
 // The desktop background, painted by pshell itself. Nothing else on this
 // machine draws one -- no swww, no swaybg, no hyprpaper -- so this window is
@@ -46,34 +48,65 @@ Variants {
         // Which of the two slots is on top. Flipping it is the crossfade:
         // both opacities are bound to it and both carry the Behavior below.
         property bool frontIsA: true
+        readonly property Slot front: frontIsA ? a : b
+        readonly property Slot back: frontIsA ? b : a
+        readonly property bool fading: front.opacity < 1
 
-        function show(path) {
-            const url = path !== "" ? "file://" + path : "";
-            const showing = bgWindow.frontIsA ? a : b;
-            const incoming = bgWindow.frontIsA ? b : a;
-            if (String(showing.source) === url)
+        // What belongs on screen, or null until its size is known.
+        //
+        // From wallpaperPath, not wallpaper -- the same trap Theme.qml
+        // records: the change signal for the key being edited arrives before
+        // the property derived from it has re-evaluated.
+        readonly property var wanted: WallpaperDecode.picture(Config.wallpaperPath, modelData.name)
+
+        onWantedChanged: advance()
+        Component.onCompleted: advance()
+
+        // Emptied as the fade ends, so the shell holds one decoded picture
+        // and not two. Then on to whatever was picked during the fade: a slot
+        // still fading out cannot take a new picture without a visible jump.
+        onFadingChanged: {
+            if (fading)
                 return;
-            incoming.source = url;
-            // A cleared wallpaper never reaches Image.Ready, so fade to the
-            // fallback rectangle now. A cached image may already be Ready
-            // with no status change coming, so flip for that case here too;
-            // everything else flips from onStatusChanged when the decode
-            // lands.
-            if (url === "" || incoming.status === Image.Ready)
-                bgWindow.frontIsA = !bgWindow.frontIsA;
+            back.clear();
+            advance();
         }
 
-        Component.onCompleted: show(Config.wallpaperPath)
+        function step() {
+            return Decode.nextStep(wanted, fading, front.picture, back.picture, back.status === Image.Loading);
+        }
 
-        // wallpaperPath, not wallpaper -- the same trap Theme.qml records:
-        // the change signal for the key being edited arrives before the
-        // property derived from it has re-evaluated, so watching `wallpaper`
-        // would repaint the picture just replaced.
-        Connections {
-            target: Config
+        function advance() {
+            if (step() === "load")
+                back.take(wanted);
+            // Asked again, because a picture the lock already holds is ready
+            // at once, and a cleared wallpaper has nothing to load. A file
+            // that is not an image counts as done too: it fades to the
+            // colour below.
+            switch (step()) {
+            case "release":
+                back.clear();
+                break;
+            case "show":
+                frontIsA = !frontIsA;
+                break;
+            }
+        }
 
-            function onWallpaperPathChanged() {
-                bgWindow.show(Config.wallpaperPath);
+        // The size the compositor settled on, in physical pixels. On a timer
+        // because a new surface goes through a few sizes and scales on its
+        // way there, and each would be a decode.
+        onWidthChanged: settle.restart()
+        onHeightChanged: settle.restart()
+        onDevicePixelRatioChanged: settle.restart()
+
+        Timer {
+            id: settle
+
+            interval: 50
+            onTriggered: {
+                if (bgWindow.width > 0 && bgWindow.height > 0)
+                    WallpaperDecode.setScreen(bgWindow.modelData.name, Math.round(bgWindow.width * bgWindow.devicePixelRatio), Math.round(bgWindow.height * bgWindow.devicePixelRatio));
             }
         }
 
@@ -96,21 +129,18 @@ Variants {
             shown: !bgWindow.frontIsA
         }
 
-        component Slot: Image {
+        component Slot: WallpaperImage {
             // Whether this slot is the one on top. The Behavior turns every
             // flip of bgWindow.frontIsA into the crossfade -- one slot animates
             // 0 to 1 while the other runs the same curve down, so no state
             // machine is needed.
             property bool shown: false
 
+            function clear() {
+                take({ url: "", width: -1, height: -1 });
+            }
+
             anchors.fill: parent
-            fillMode: Image.PreserveAspectCrop
-            // Decoded off-thread so a 4K photograph never stalls the shell,
-            // and cached so switching back to a recent wallpaper skips the
-            // decode entirely. The same choices LockBackground makes, for
-            // the same reasons.
-            asynchronous: true
-            cache: true
 
             opacity: shown ? 1 : 0
 
@@ -124,11 +154,9 @@ Variants {
             // The fade starts only once the incoming image has decoded.
             // Fading toward an image that is not ready shows the fallback
             // colour through the gap and reads as a flash -- the exact thing
-            // the crossfade exists to avoid.
-            onStatusChanged: {
-                if (status === Image.Ready && !shown)
-                    bgWindow.frontIsA = !bgWindow.frontIsA;
-            }
+            // the crossfade exists to avoid. Later, not now: take() passes
+            // through statuses of its own on the way to loading.
+            onStatusChanged: Qt.callLater(bgWindow.advance)
         }
     }
 }

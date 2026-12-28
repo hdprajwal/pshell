@@ -118,7 +118,7 @@ Everything is under `lock` in `config.json`, and every key is optional:
 | `placeholder` | Text in the empty password field | `Enter Password` |
 | `pamService` | Which `/etc/pam.d` file to use | `login` |
 
-The wallpaper defaults to the bar's own. That is the image the colours come from, so the picture and the colours on top of it always match. Colours cannot be set here: the lock uses the same theme as the rest of the shell.
+The wallpaper defaults to the bar's own. That is the image the colours come from, so the picture and the colours on top of it always match. It is also the picture the desktop has already loaded, so it is not loaded twice. Colours cannot be set here: the lock uses the same theme as the rest of the shell.
 
 `pamService` is `login` because `/etc/pam.d/hyprlock` and `/etc/pam.d/swaylock` both just include `login`. It is the same check they run, and it needs no file installed as root.
 
