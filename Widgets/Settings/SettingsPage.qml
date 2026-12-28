@@ -30,6 +30,29 @@ Item {
     property bool scrolls: true
     readonly property alias bodyHeight: body.height
 
+    // A page outlives its turn on screen: switching tabs hides it, closing the
+    // window hides the window. This is true only while somebody can see it,
+    // and it turning true is the page being opened again.
+    //
+    // `visible` alone is the tab half of that. It stays true when the window
+    // closes, so closing does not drop an edit the way a tab switch does: it
+    // is kept, or saved if another window then takes the keyboard.
+    readonly property bool onScreen: visible && SettingsApp.visible
+
+    // Leaving a tab drops an unfinished edit, it does not save it. A number
+    // field saves when it loses focus, and it is about to; only the one
+    // being typed in can be half done.
+    onVisibleChanged: {
+        if (visible)
+            return;
+        for (let item = Window.activeFocusItem; item; item = item.parent) {
+            if (item instanceof NumberField) {
+                item.revert();
+                return;
+            }
+        }
+    }
+
     // `data` and not `children`: a page declares Connections, Timers and
     // inline Components alongside its sections, and a `children` alias
     // refuses anything that is not a QQuickItem. `data` takes both and the

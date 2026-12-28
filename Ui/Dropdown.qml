@@ -48,6 +48,10 @@ Item {
   function close() { popup.close() }
   function toggle() { popup.opened ? popup.close() : popup.open() }
 
+  // The popup is drawn in the window's overlay, not inside this item, so
+  // hiding the page this sits on would leave it open over the next one.
+  onVisibleChanged: if (!visible) popup.close()
+
   signal changed(string value)
   signal hovered(bool isHovered)
 

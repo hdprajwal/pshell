@@ -13,10 +13,9 @@
 #
 # Why this exists: the originals are 4K PNGs of 10-20 MB each, and Qt decodes
 # asynchronous images one at a time on a single reader thread. A directory of
-# forty-eight took about 17 s to fill the grid, and the settings window throws the
-# page away on every tab switch, so every visit paid it again. Here the
-# decodes run on every core, once, and what the shell reads afterwards is a
-# JPEG of a few kilobytes.
+# forty-eight took about 17 s to fill the grid, and again after every restart
+# of the shell. Here the decodes run on every core, once, and what the shell
+# reads afterwards is a JPEG of a few kilobytes.
 #
 # Thumbnails live in ${XDG_CACHE_HOME:-~/.cache}/pshell/wallpaper-thumbs,
 # named for the image's path, its mtime and size, and the size asked for. An

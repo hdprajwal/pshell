@@ -27,7 +27,7 @@ Singleton {
     // Services/wallpaper-thumbs.sh: 640x360 for the settings grid, 1280x720
     // for the carousel's cards. Nothing reads the originals for a preview
     // any more -- decoding a directory of 4K PNGs on Qt's one image thread
-    // took the grid most of twenty seconds, every time the tab was opened.
+    // took the grid most of twenty seconds.
     //
     // A path missing here has no thumbnail yet, or cannot have one (not an
     // image, or neither libvips nor ImageMagick installed). Entries survive

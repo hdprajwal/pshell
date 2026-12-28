@@ -31,7 +31,21 @@ SettingsPage {
     // The mute list is keys, the page shows apps: everything seen in
     // history, plus anything already muted even when its notifications have
     // aged out -- an app you cannot see cannot be unmuted.
-    readonly property var muteRows: {
+    //
+    // Kept up to date only while the page can be seen. The history changes
+    // with every notification, and rebuilding these rows behind a closed
+    // window each time would be work for nobody.
+    readonly property var freshRows: onScreen ? listApps() : null
+    property var muteRows: []
+
+    // Unchanged rows stay as they are, so coming back to the tab does not
+    // rebuild the list.
+    onFreshRowsChanged: {
+        if (freshRows !== null && JSON.stringify(freshRows) !== JSON.stringify(muteRows))
+            muteRows = freshRows;
+    }
+
+    function listApps() {
         const rows = [];
         const seen = {};
         const groups = History.groupByApp(Notifications.history);
@@ -144,7 +158,11 @@ SettingsPage {
                     }
                 ]
                 value: Config.notifications.position
-                onChanged: v => Config.set("notifications.position", v)
+                onChanged: v => {
+                    Config.set("notifications.position", v);
+                    // See ThemePage: picking ends the binding.
+                    value = Qt.binding(() => Config.notifications.position);
+                }
             }
         }
 
