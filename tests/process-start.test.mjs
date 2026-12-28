@@ -109,6 +109,7 @@ test("programs the user picked start with userEnv", () => {
     "Services/Nm.qml": 1,
     "Services/PowerMenu.qml": 1,
     "Services/Updates.qml": 1,
+    "Ui/MultiSelect.qml": 1,
     "Widgets/ControlCenter/ControlCenter.qml": 1,
     "Widgets/ProcWidget/ProcWidget.qml": 3,
   };

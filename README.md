@@ -21,7 +21,7 @@ The script installs Quickshell and the programs pshell's features use, from the 
 To start it with Hyprland, add this to `hyprland.conf`:
 
 ```text
-exec-once = qs -p ~/.config/quickshell/pshell
+exec-once = ~/.config/quickshell/pshell/bin/pshell run
 ```
 
 [Getting started](wiki/getting-started.md) has the details, including installing by hand, a Lua config, the optional programs each feature uses, and what to do if another shell is already running.

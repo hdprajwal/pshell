@@ -218,7 +218,22 @@ test("without a Hyprland line, it prints one for this checkout", () => {
 
     const r = run(box, ["--skip-packages"]);
     assert.equal(r.status, 0, r.stderr);
-    assert.ok(r.stdout.includes(`exec-once = qs -p ${box.checkout}`));
+    assert.ok(r.stdout.includes(`exec-once = ${box.checkout}/bin/pshell run`));
+    assert.ok(r.stdout.includes(`hl.exec_cmd("${box.checkout}/bin/pshell run")`));
+    assert.ok(!r.stdout.includes("qs -p"));
+});
+
+test("a Hyprland config that starts it with qs -p is told about pshell run", () => {
+    // It starts, but without the allocator options `pshell run` sets.
+    const box = sandbox();
+    mkdirSync(join(box.home, ".config", "hypr"), { recursive: true });
+    writeFileSync(join(box.home, ".config", "hypr", "hyprland.conf"), `exec-once = qs -p ${box.checkout}\n`);
+
+    const r = run(box, ["--skip-packages"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /already starts pshell/);
+    assert.ok(r.stdout.includes(`${box.checkout}/bin/pshell run`));
+    assert.doesNotMatch(r.stdout, /exec-once/);
 });
 
 test("an unknown option fails with usage", () => {

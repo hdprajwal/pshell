@@ -127,16 +127,18 @@ export PSHELL_DIR=~/.config/quickshell/pshell   # in your shell rc
 Add this to `~/.config/hypr/hyprland.conf`:
 
 ```text
-exec-once = qs -p ~/.config/quickshell/pshell
+exec-once = ~/.config/quickshell/pshell/bin/pshell run
 ```
 
 Or, with a Lua config (Hyprland 0.55 and later), to `~/.config/hypr/hyprland.lua`:
 
 ```lua
 hl.on("hyprland.start", function()
-	hl.exec_cmd("qs -p " .. os.getenv("HOME") .. "/.config/quickshell/pshell")
+	hl.exec_cmd(os.getenv("HOME") .. "/.config/quickshell/pshell/bin/pshell run")
 end)
 ```
+
+If your config has the older `qs -p ~/.config/quickshell/pshell` line, replace it. That one skips the [memory settings](#memory-use).
 
 If another shell also starts at login, stop it, or you will get two bars. DankMaterialShell, for example, starts from a systemd unit rather than from the Hyprland config:
 
