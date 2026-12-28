@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import qs.Commons
 import qs.Commons as Commons
+import qs.Components
 import qs.Services
 
 // Wallpaper, blurred, under a scrim.
@@ -15,6 +16,19 @@ Item {
 
     property string source: Config.lock.wallpaperPath
 
+    // The same picture at the same size as the desktop behind it, so the two
+    // share one decoded copy. Null until the size is known, which it normally
+    // is long before anything locks.
+    readonly property var wanted: WallpaperDecode.picture(root.source, Screen.name)
+
+    onWantedChanged: load()
+    Component.onCompleted: load()
+
+    function load() {
+        if (root.wanted)
+            picture.take(root.wanted);
+    }
+
     // Underneath everything, always. An unset wallpaper, a path with a typo
     // and a file that is not an image all land here, and all of them have to
     // leave a lock you can still read a password prompt on.
@@ -23,20 +37,14 @@ Item {
         color: Commons.Color.background
     }
 
-    Image {
+    // Loaded off-thread: the lock surface has to be up the instant the
+    // compositor asks for it, and a synchronous decode of a 4K photograph is
+    // a visible stall at exactly the wrong moment. The fallback above covers
+    // the gap, and there is no gap when the desktop shows the same picture.
+    WallpaperImage {
         id: picture
 
         anchors.fill: parent
-        source: root.source !== "" ? "file://" + root.source : ""
-        fillMode: Image.PreserveAspectCrop
-
-        // Cached and loaded off-thread: the lock surface has to be up the
-        // instant the compositor asks for it, and a synchronous decode of a
-        // 4K photograph is a visible stall at exactly the wrong moment. The
-        // fallback above covers the gap, and the cache means every lock
-        // after the first has no gap at all.
-        asynchronous: true
-        cache: true
 
         // Drawn by the effect below instead. Image is a texture provider in
         // its own right, so MultiEffect can consume it directly and no

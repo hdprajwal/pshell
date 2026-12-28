@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.Components
 import qs.Services
 import qs.Commons
 import qs.Commons as Commons
@@ -43,37 +44,20 @@ Variants {
         }
         color: "transparent"
 
-        // Which of the two slots is on top. Flipping it is the crossfade:
-        // both opacities are bound to it and both carry the Behavior below.
-        property bool frontIsA: true
+        // The size the compositor settled on, in physical pixels. On a timer
+        // because a new surface goes through a few sizes and scales on its
+        // way there, and each would be a decode.
+        onWidthChanged: settle.restart()
+        onHeightChanged: settle.restart()
+        onDevicePixelRatioChanged: settle.restart()
 
-        function show(path) {
-            const url = path !== "" ? "file://" + path : "";
-            const showing = bgWindow.frontIsA ? a : b;
-            const incoming = bgWindow.frontIsA ? b : a;
-            if (String(showing.source) === url)
-                return;
-            incoming.source = url;
-            // A cleared wallpaper never reaches Image.Ready, so fade to the
-            // fallback rectangle now. A cached image may already be Ready
-            // with no status change coming, so flip for that case here too;
-            // everything else flips from onStatusChanged when the decode
-            // lands.
-            if (url === "" || incoming.status === Image.Ready)
-                bgWindow.frontIsA = !bgWindow.frontIsA;
-        }
+        Timer {
+            id: settle
 
-        Component.onCompleted: show(Config.wallpaperPath)
-
-        // wallpaperPath, not wallpaper -- the same trap Theme.qml records:
-        // the change signal for the key being edited arrives before the
-        // property derived from it has re-evaluated, so watching `wallpaper`
-        // would repaint the picture just replaced.
-        Connections {
-            target: Config
-
-            function onWallpaperPathChanged() {
-                bgWindow.show(Config.wallpaperPath);
+            interval: 50
+            onTriggered: {
+                if (bgWindow.width > 0 && bgWindow.height > 0)
+                    WallpaperDecode.setScreen(bgWindow.modelData.name, Math.round(bgWindow.width * bgWindow.devicePixelRatio), Math.round(bgWindow.height * bgWindow.devicePixelRatio));
             }
         }
 
@@ -86,49 +70,12 @@ Variants {
             color: Commons.Color.background
         }
 
-        Slot {
-            id: a
-            shown: bgWindow.frontIsA
-        }
-
-        Slot {
-            id: b
-            shown: !bgWindow.frontIsA
-        }
-
-        component Slot: Image {
-            // Whether this slot is the one on top. The Behavior turns every
-            // flip of bgWindow.frontIsA into the crossfade -- one slot animates
-            // 0 to 1 while the other runs the same curve down, so no state
-            // machine is needed.
-            property bool shown: false
-
+        WallpaperFade {
             anchors.fill: parent
-            fillMode: Image.PreserveAspectCrop
-            // Decoded off-thread so a 4K photograph never stalls the shell,
-            // and cached so switching back to a recent wallpaper skips the
-            // decode entirely. The same choices LockBackground makes, for
-            // the same reasons.
-            asynchronous: true
-            cache: true
-
-            opacity: shown ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 400
-                    easing.type: Easing.InOutQuad
-                }
-            }
-
-            // The fade starts only once the incoming image has decoded.
-            // Fading toward an image that is not ready shows the fallback
-            // colour through the gap and reads as a flash -- the exact thing
-            // the crossfade exists to avoid.
-            onStatusChanged: {
-                if (status === Image.Ready && !shown)
-                    bgWindow.frontIsA = !bgWindow.frontIsA;
-            }
+            // wallpaperPath, not wallpaper -- the same trap Theme.qml
+            // records: the change signal for the key being edited arrives
+            // before the property derived from it has re-evaluated.
+            wanted: WallpaperDecode.picture(Config.wallpaperPath, bgWindow.modelData.name)
         }
     }
 }

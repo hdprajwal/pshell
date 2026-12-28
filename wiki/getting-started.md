@@ -59,7 +59,7 @@ pshell itself only needs Quickshell. Some features use other programs, and each 
 | `walker` and `elephant` | The app launcher. See [Session](session.md#launcher). |
 | `swayosd` | The popup for volume and brightness keys. See [Keybinds](keybinds.md#volume-brightness-and-media-keys). |
 | `hypridle` | Locking on idle and before sleep. See [Lockscreen](lockscreen.md#locking-on-idle-and-before-sleep). |
-| `vipsthumbnail` (libvips) or `magick` (ImageMagick) | Wallpaper thumbnails. See [Wallpaper](wallpaper.md). |
+| `vipsthumbnail` (libvips) or `magick` (ImageMagick) | Wallpaper thumbnails, and loading the wallpaper at screen size. See [Wallpaper](wallpaper.md). |
 | `pw-play`, `paplay` or `canberra-gtk-play`, plus `sound-theme-freedesktop` | The volume tone. See [Session](session.md#volume-tone). |
 | `gsettings` | Following the desktop's light or dark setting. See [Theming](theming.md#scheme-and-mode). |
 | `tailscale` | The Tailscale widget. |

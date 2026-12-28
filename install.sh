@@ -110,7 +110,7 @@ walker|walker-bin       the app launcher
 elephant-all-bin        the app launcher (walker'"'"'s backend)
 swayosd                 the volume and brightness popup
 hypridle                locking on idle and before sleep
-libvips|imagemagick     wallpaper thumbnails
+libvips|imagemagick     wallpaper thumbnails and sizes
 pipewire                the volume tone (pw-play)
 sound-theme-freedesktop the volume tone
 glib2                   following the desktop'"'"'s light or dark setting
