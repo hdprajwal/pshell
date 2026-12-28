@@ -3,13 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Commons
 import qs.Services
 import "WallpaperDecode.js" as Decode
 
 // What size to decode a wallpaper at, for the desktop and the lock alike.
 //
 // A 5760x3840 picture is 88 MB decoded, whatever the screen. Decoded at the
-// size of a 1080p screen it is about 9 MB. The two windows ask here rather
+// size of a 1080p screen it is about 10 MB. The two windows ask here rather
 // than each working it out, because Qt only shares a decoded picture between
 // two Images when the url, the size and the fill mode all match.
 Singleton {
@@ -31,6 +32,13 @@ Singleton {
         root.screens = next;
     }
 
+    // For a screen that went away. Another one can turn up under its name.
+    function dropScreen(name) {
+        const next = Object.assign({}, root.screens);
+        delete next[name];
+        root.screens = next;
+    }
+
     // The picture to load for `path` on that screen, in the shape
     // WallpaperDecode.js describes, or null while a size is still missing.
     // Decoding must wait for it: guessing first would decode the original,
@@ -43,31 +51,54 @@ Singleton {
         if (!screen || !probe || !probe.done)
             return null;
         const size = Decode.decodeSize(probe.size, screen);
-        return { url: "file://" + path, width: size.width, height: size.height };
+        return { url: Util.fileUrl(path), width: size.width, height: size.height };
     }
 
-    // One probe per wallpaper in use. A path that leaves takes its answer
-    // with it, so a file changed since is measured again when it comes back.
+    // One probe per wallpaper in use, run again when the file changes: a
+    // script may write each new picture to the same path.
     Variants {
         id: probes
 
         model: [...new Set([Config.wallpaperPath, Config.lock.wallpaperPath])].filter(p => p !== "")
 
-        Process {
+        Scope {
+            id: probe
+
             required property string modelData
 
             property var size: null
             property bool done: false
 
-            // timeout, because the wallpaper waits for this.
-            command: ["timeout", "5", "sh", Quickshell.shellDir + "/Services/wallpaper-size.sh", modelData]
-            running: true
-            stdout: StdioCollector {
-                id: out
+            Process {
+                id: reader
+
+                // timeout, because the wallpaper waits for this.
+                command: ["timeout", "5", "sh", Quickshell.shellDir + "/Services/wallpaper-size.sh", probe.modelData]
+                running: true
+                stdout: StdioCollector {
+                    id: out
+                }
+                onExited: {
+                    probe.size = Decode.parseSize(out.text);
+                    probe.done = true;
+                }
             }
-            onExited: {
-                size = Decode.parseSize(out.text);
-                done = true;
+
+            // Only watched, never read: the contents are the whole picture.
+            FileView {
+                path: probe.modelData
+                preload: false
+                printErrors: false
+                watchChanges: true
+                onFileChanged: again.restart()
+            }
+
+            // Once the writing has stopped. Half a file has no size to read.
+            Timer {
+                id: again
+
+                interval: 500
+                onTriggered: reader.running = true
             }
         }
     }

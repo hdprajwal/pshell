@@ -10,6 +10,10 @@
 // they need Proc.userEnv(). The cost is that a shell Quickshell restarts
 // after a crash runs without the options, until the next `pshell run`.
 //@ pragma Env MALLOC_CONF=
+// Qt reads name@2x.jpg as a double-density picture and multiplies the size it
+// is asked to decode at. A wallpaper with such a name would decode at several
+// times the size of the screen.
+//@ pragma Env QT_HIGHDPI_DISABLE_2X_IMAGE_LOADING=1
 //@ pragma UseQApplication
 
 import QtQuick
