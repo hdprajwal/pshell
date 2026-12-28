@@ -53,6 +53,14 @@ fade out they take no input, so a click goes to whatever is underneath, and the
 fade is 120 ms where opening is 140. Nothing either of them already exposed has
 changed.
 
+`Ui/KeyboardPanel.qml` also carries one hunk of a later upstream commit,
+`4c1b4cb3a94447aff39af98e2fcc0490a9fb32e7`: the optional `content` component
+that is built on first open, with `contentRequested`, `loadedContent`,
+`loadedContentHeight` and `ensureContent()`. One line differs. Upstream's
+content `Loader` always asks for focus; here it does so only when `content` is
+set, because an empty one took the focus from a panel's own `focus: true`
+child. The rest of that commit is not taken.
+
 `Ui/Dropdown.qml`, `Ui/SearchableDropdown.qml`, `Ui/MultiSelect.qml` and
 `Ui/PanelSlider.qml` are modified. They carry the hunks of four later upstream
 fixes, and nothing else from those commits:

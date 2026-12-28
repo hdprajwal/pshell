@@ -5,6 +5,7 @@ import QtQuick
 QtObject {
     property var styleOverrides: ({})
     readonly property int cornerRadius: 8
+    readonly property int gapsOut: 10
     readonly property real normalBorderWidth: 1
     readonly property real hoverBorderWidth: 1
     readonly property real focusBorderWidth: 1
@@ -24,6 +25,7 @@ QtObject {
         readonly property int hairline: 1
         readonly property int xxs: 2
         readonly property int labelGap: 4
+        readonly property int popupPadding: 12
         readonly property int inputPaddingY: 4
         readonly property int md: 6
         readonly property int controlGap: 8

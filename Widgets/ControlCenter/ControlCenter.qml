@@ -112,18 +112,18 @@ Panel {
     function runAction(id, override) {
         const action = PowerMenu.actionFor(id);
         if (action && action.confirms) {
-            const confirm = panel.ensureContent().confirm;
+            const dialog = panel.ensureContent().confirm;
             root.pendingId = id;
             root.pendingOverride = override;
-            confirm.message = action.question;
+            dialog.message = action.question;
             // Cancel, not Confirm. The dialog's own default lands on the
             // right-hand button, which for a destructive question means
             // Return powers the machine off without reading it.
-            confirm.selectedIndex = 0;
-            confirm.opened = true;
+            dialog.selectedIndex = 0;
+            dialog.opened = true;
             Qt.callLater(function () {
-                if (confirm.opened)
-                    confirm.forceActiveFocus();
+                if (dialog.opened)
+                    dialog.forceActiveFocus();
             });
             return;
         }

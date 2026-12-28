@@ -71,17 +71,17 @@ Panel {
         if (!action)
             return;
         if (action.confirms) {
-            const confirm = panel.ensureContent().confirm;
+            const dialog = panel.ensureContent().confirm;
             root.pendingId = id;
-            confirm.message = action.question;
+            dialog.message = action.question;
             // Cancel, not Confirm. The dialog defaults to its right-hand
             // button, which on a destructive question means Return powers the
             // machine off without anyone reading the sentence.
-            confirm.selectedIndex = 0;
-            confirm.opened = true;
+            dialog.selectedIndex = 0;
+            dialog.opened = true;
             Qt.callLater(function () {
-                if (confirm.opened)
-                    confirm.forceActiveFocus();
+                if (dialog.opened)
+                    dialog.forceActiveFocus();
             });
             return;
         }

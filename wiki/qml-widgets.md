@@ -65,6 +65,36 @@ Changes to a widget's files show up the next time the shell starts or reloads.
 
 To start a program, call `root.bar.run("some command")`. It keeps the shell's own [memory settings](getting-started.md#memory-use) away from the program. If the widget uses its own `Process` or `Quickshell.execDetached`, the program gets them. That only matters for a program that uses jemalloc. To remove them, add `environment: ({ MALLOC_CONF: null })`.
 
+### Panels
+
+A widget with a panel extends `Panel` and puts a `KeyboardPanel` inside it. Give the panel its content as `content`, and pshell builds it the first time the panel opens instead of at startup, on every screen:
+
+```qml
+KeyboardPanel {
+  id: panel
+  anchorItem: button
+  owner: root
+  bar: root.bar
+  open: root.opened
+  focusTarget: panel.loadedContent
+  contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
+
+  content: PanelKeyCatcher {
+    property alias list: list
+    implicitHeight: list.implicitHeight
+    onCloseRequested: root.close()
+
+    Column { id: list }
+  }
+}
+```
+
+- The content stays loaded after the first open.
+- Ids inside it cannot be used outside it. Expose the ones you need with `property alias`, and read them through `panel.loadedContent`, which is null until the first open. `panel.ensureContent()` builds the content if needed and returns it.
+- Timers, IPC and anything the bar icon shows belong outside it, or they only start after the first open.
+
+Children declared directly in the `KeyboardPanel`, without `content:`, are built at startup, as before.
+
 ## Omarchy widgets
 
 The manifest format above is Omarchy's. pshell ships `Commons` and `Ui` modules with the same type and token names, so an Omarchy bar widget's `import qs.Commons` and `import qs.Ui` load pshell's versions instead. Clone one in and it runs:

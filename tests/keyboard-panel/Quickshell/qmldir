@@ -1,0 +1,7 @@
+module Quickshell
+singleton Quickshell 1.0 Quickshell.qml
+singleton ExclusionMode 1.0 ExclusionMode.qml
+PanelWindow 1.0 PanelWindow.qml
+Region 1.0 Region.qml
+TransformWatcher 1.0 TransformWatcher.qml
+Variants 1.0 Variants.qml
