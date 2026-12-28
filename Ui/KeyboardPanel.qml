@@ -88,11 +88,17 @@ PanelWindow {
   exclusionMode: ExclusionMode.Normal
 
   WlrLayershell.namespace: "omarchy-keyboard-panel"
-  WlrLayershell.layer: WlrLayer.Overlay
+  // Overlay while open, Top while fading out. Hyprland only works out again
+  // what is under a still pointer when a surface changes layer or unmaps, not
+  // when its mask changes, so without this a second click on the same spot
+  // would still go to the closing panel. Overlay while hidden too, because
+  // Hyprland ignores a layer change that comes with the map, and a panel
+  // opened by a switch can become visible before this is worked out again.
+  WlrLayershell.layer: open || !visible ? WlrLayer.Overlay : WlrLayer.Top
   // Keyboard focus follows `open` (NOT `visible`). The window remains
   // mapped during the fade-out so the opacity animation has something to
   // animate, but keyboard/click ownership must release the moment the
-  // logical close fires — otherwise the user is locked out for 140ms.
+  // logical close fires — otherwise the user is locked out for 120ms.
   //
   // Prime with Exclusive on every open, then settle on OnDemand. Hyprland
   // focuses OnDemand when a surface first maps, but not when an already-mapped
@@ -103,6 +109,14 @@ PanelWindow {
   WlrLayershell.keyboardFocus: open
     ? (focusPrimed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive)
     : WlrKeyboardFocus.None
+
+  // The same goes for the pointer. The surface covers the whole output, so
+  // while it fades out it takes no input at all and clicks reach whatever is
+  // underneath. A null mask is the full surface, which `open` needs so that a
+  // click outside the card still dismisses it.
+  mask: root.open ? null : closedRegion
+
+  Region { id: closedRegion }
 
   onBackingWindowVisibleChanged: beginFocusPrime()
 
@@ -260,9 +274,8 @@ PanelWindow {
   // --- outside-click dismissal --------------------------------------------
 
   // Catches clicks anywhere outside the card. The card has its own
-  // MouseArea below so clicks on it don't bubble up here. Disabled during
-  // the fade-out so the dying overlay doesn't swallow clicks that were
-  // meant for the apps behind it.
+  // MouseArea below so clicks on it don't bubble up here. During the
+  // fade-out the mask above keeps every click away from this surface.
   //
   // The surface stops at the bar, so a click on a bar icon lands on that
   // icon and the popout coordinator swaps panels on its own. Nothing here
@@ -331,8 +344,9 @@ PanelWindow {
     opacity: root.open || root.popoutSwitching ? 1.0 : 0
 
     Behavior on opacity {
+      id: fade
       enabled: !root.popoutSwitching && !root.popoutSwitchClosing
-      NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+      NumberAnimation { duration: fade.targetValue > 0 ? 140 : 120; easing.type: Easing.OutCubic }
     }
 
     // Swallow clicks on the card so they don't bubble to the dismissal
