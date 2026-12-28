@@ -41,8 +41,11 @@ Singleton {
         Quickshell.execDetached(["notify-send", "-a", "pshell", "-u", critical ? "critical" : "normal", "-i", critical ? "battery-caution" : "battery-low", "Battery low", root.percent + "% left. Plug in the charger."]);
     }
 
-    onPercentChanged: check()
-    onDischargingChanged: check()
-    onChargingChanged: check()
+    // One UPower update sets the charge and the state one after the other.
+    // Checking once both are in keeps a new charge from being read with the old
+    // state, which warned on waking up with the charger already plugged in.
+    onPercentChanged: Qt.callLater(check)
+    onDischargingChanged: Qt.callLater(check)
+    onChargingChanged: Qt.callLater(check)
     Component.onCompleted: check()
 }

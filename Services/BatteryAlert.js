@@ -35,13 +35,11 @@ function nextAlert(percent, last, threshold, step) {
 // full step above it, so 5% charged to 15% warns at 10% and 5% again, while the
 // point or two a flickering charger adds changes nothing.
 //
-// On battery the threshold needs that full step too. The charge can only have
+// On battery the 20% warning needs that full step too. The charge can only have
 // gone up while the machine slept, or be a reading wobbling between 20 and 21.
 function rearm(percent, charging, last, threshold, step) {
     if (last < 0 || percent > threshold + (charging ? 0 : step - 1))
         return -1;
-    if (percent > threshold)
-        return last;
     return Math.max(last, alertLevel(percent - step + 1, threshold, step));
 }
 
@@ -49,7 +47,7 @@ function rearm(percent, charging, last, threshold, step) {
 // and `last` is what to pass in with the next reading.
 //
 // Zero counts as no reading. It is what UPower's properties hold before they
-// are filled in, and a battery that is really at 0% was warned about at 5%.
+// are filled in, and at a real 0% there is no time left to act on a warning.
 function update(percent, charging, discharging, last, threshold, step) {
     if (!(percent > 0))
         return { level: -1, last: last };

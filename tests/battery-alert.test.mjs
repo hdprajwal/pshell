@@ -84,10 +84,14 @@ test("a real charge below the threshold arms the steps it climbed past", () => {
 
 test("a charge while the machine slept counts, though no charging was seen", () => {
     assert.deepEqual(warnings([10, 60, 20]), [10, 20]);
+    // Just over the threshold arms the lower steps, but not the 20% one.
+    assert.deepEqual(warnings([20, 23, 20, 15]), [20, 15]);
+    assert.deepEqual(warnings([5, 23, 9, 8, 5]), [5, 9, 5]);
 });
 
 test("a reading that wobbles over the threshold on battery does not repeat", () => {
-    assert.deepEqual(warnings([20, 21, 20, 22, 20]), [20]);
+    assert.deepEqual(warnings([20, 21, 20, 24, 20]), [20]);
+    assert.deepEqual(warnings([20, 25, 20]), [20, 20]);
 });
 
 test("a missing or zero reading neither warns nor forgets", () => {
