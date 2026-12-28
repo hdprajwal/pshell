@@ -276,6 +276,17 @@ case $cmd in
     ;;
 run)
     need_qs
+
+    # Quickshell uses jemalloc, whose defaults suit a busy server: many
+    # arenas, and a heap that grows into huge pages. A bar holds a lot of
+    # memory it is not using that way. jemalloc reads these once, before any
+    # QML loads, so they can only be set here.
+    #
+    # `-` and not `:-`, so a MALLOC_CONF that is already set wins even when
+    # it is empty. Empty is how to ask for jemalloc's own defaults.
+    MALLOC_CONF=${MALLOC_CONF-narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never}
+    export MALLOC_CONF
+
     exec qs -p "$dir" "$@"
     ;;
 ipc)

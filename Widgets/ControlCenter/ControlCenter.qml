@@ -9,6 +9,7 @@ import qs.Widgets.Network
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "../../Services/Proc.js" as Proc
 
 // One panel for the things you actually reach for: volume, brightness, wifi,
 // bluetooth, audio devices and the session buttons.
@@ -148,7 +149,10 @@ Panel {
     // the pavucontrol the audio settings row just opened, and anything
     // launched from here would also die when the bar reloads.
     function run(command) {
-        Quickshell.execDetached(["sh", "-c", String(command)]);
+        Quickshell.execDetached({
+            command: ["sh", "-c", String(command)],
+            environment: Proc.userEnv()
+        });
     }
 
     Process {
