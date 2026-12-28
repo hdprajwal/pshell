@@ -130,6 +130,16 @@ The two halves work differently:
 - **Microphone.** A recording is a Pipewire stream, so pshell hears about it at once and shows the program's name.
 - **Camera.** Most programs open `/dev/videoN` directly, which sends no event. pshell checks every `interval` seconds, so the dot can be that late. It can tell the camera is in use, but not by which program.
 
+For a USB camera the check costs almost nothing while nothing is using it. In these cases each check runs `fuser`, which looks through every open file and uses more CPU:
+
+- A camera is open.
+- Another program holds the camera's `/dev/mediaN`. PipeWire's libcamera plugin may do this all the time.
+- You have a camera that is not a plain USB one, such as OBS's virtual camera.
+
+Raise `interval` if that matters to you.
+
+For a camera that is not a plain USB one, pshell cannot see use by another user, by root, or by a program that hides its open files. If it cannot check a camera at all, because `fuser` is not installed, the dot stays off and pshell writes a warning to its log.
+
 Set `showCamera` to `false` to stop checking the camera.
 
 ## idleInhibitor

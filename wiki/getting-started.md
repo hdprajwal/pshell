@@ -53,7 +53,7 @@ pshell itself only needs Quickshell. Some features use other programs, and each 
 | `matugen` | Colours from the wallpaper. See [Theming](theming.md). |
 | `brightnessctl` | Screen and keyboard backlight. See [Control centre](control-centre.md). |
 | `wl-clipboard`, `wtype`, `perl`, `setpriv` | Clipboard history. See [Clipboard](clipboard.md). |
-| `fuser` (psmisc) | The privacy indicator for the microphone and camera. |
+| `fuser` (psmisc) | The camera half of the privacy indicator. |
 | `hyprsunset` | Nightlight. See [Session](session.md#nightlight). |
 | `cachy-update` or `arch-update` | Update count. See [Session](session.md#system-updates). |
 | `walker` and `elephant` | The app launcher. See [Session](session.md#launcher). |

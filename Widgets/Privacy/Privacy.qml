@@ -27,6 +27,9 @@ BarIndicator {
     readonly property var micStreams: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio)
     readonly property bool micActive: micStreams.length > 0
     property bool cameraActive: false
+    // What has been logged about the camera check, so a problem it hits every
+    // couple of seconds is logged once.
+    property var cameraWarned: ({})
 
     // Properties only populate while something tracks the object, so without
     // this every stream reports an empty property map and there is no way to
@@ -67,14 +70,35 @@ BarIndicator {
         text: root.detailText
     }
 
-    // fuser exits non-zero when nothing holds the device, which is the whole
-    // test; the device list is globbed so a webcam on video2 still counts.
+    function cameraWarn(message) {
+        if (message === "" || root.cameraWarned[message])
+            return;
+        root.cameraWarned[message] = true;
+        console.warn("pshell: camera check:", message);
+    }
+
+    function cameraAnswer(answer) {
+        // showCamera may have been turned off while the script ran.
+        root.cameraActive = root.showCamera && answer === "yes";
+        // Never quietly the same as "not in use".
+        if (answer === "unknown")
+            root.cameraWarn("cannot tell if a camera is in use without fuser (psmisc)");
+        else if (answer !== "yes" && answer !== "no")
+            root.cameraWarn("Services/camera.sh gave no answer");
+    }
+
+    // Prints yes, no or unknown. The script says how it knows, and why it
+    // does not run fuser every time.
     Process {
         id: cameraProbe
-        command: ["sh", "-c", "fuser /dev/video* >/dev/null 2>&1 && echo yes || echo no"]
+        command: ["sh", Quickshell.shellDir + "/Services/camera.sh"]
 
         stdout: StdioCollector {
-            onStreamFinished: root.cameraActive = String(text).trim() === "yes"
+            onStreamFinished: root.cameraAnswer(String(text).trim())
+        }
+
+        stderr: StdioCollector {
+            onStreamFinished: root.cameraWarn(String(text).trim())
         }
     }
 
