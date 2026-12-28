@@ -338,13 +338,16 @@ next_steps() {
     # pshell command's own `run`. A bare mention of pshell does not, since
     # hypridle.conf names it for the lock command.
     hypr=$HOME/.config/hypr
-    if grep -rqsF --exclude-dir=.git -e "qs -p $checkout" -e "quickshell/pshell" -e "pshell run" "$hypr" 2>/dev/null; then
+    if grep -rqsF --exclude-dir=.git -e "pshell run" "$hypr" 2>/dev/null; then
         note "your Hyprland config already starts pshell"
+    elif grep -rqsF --exclude-dir=.git -e "qs -p $checkout" -e "quickshell/pshell" "$hypr" 2>/dev/null; then
+        note "your Hyprland config already starts pshell. If it uses \`qs -p\`, this uses less memory:"
+        note "    $checkout/bin/pshell run"
     else
         note "start pshell with Hyprland. In hyprland.conf:"
-        note "    exec-once = qs -p $checkout"
+        note "    exec-once = $checkout/bin/pshell run"
         note "or in hyprland.lua (Hyprland 0.55 and later):"
-        note "    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"qs -p $checkout\") end)"
+        note "    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"$checkout/bin/pshell run\") end)"
     fi
 
     # pshell is the notification server, and only one can own the name.

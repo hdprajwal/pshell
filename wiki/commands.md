@@ -17,7 +17,7 @@ A few commands have a bare form, so a keybind can stay short.
 | `pshell lock` | Lock the screen. Same as `pshell lock lock`. |
 | `pshell unlock` | Unlock it again. Works from a TTY. |
 | `pshell preview` | Draw the lockscreen in a window, without locking. |
-| `pshell run [qs options]` | Start the shell. |
+| `pshell run [qs options]` | Start the shell, with settings that make it [use less memory](getting-started.md#memory-use). |
 | `pshell ipc <arguments>` | Pass straight through to `qs ipc`. |
 | `pshell launcher` | Open the app launcher. This runs [walker](https://github.com/abenz1267/walker); it is not an IPC call. See [Session](session.md#launcher). |
 | `pshell clipboard` | Open or close the clipboard history. Same as `pshell clipboard toggle`. |

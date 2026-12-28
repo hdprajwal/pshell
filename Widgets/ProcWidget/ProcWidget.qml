@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Services
 import qs.Commons
 import qs.Ui
+import "../../Services/Proc.js" as Proc
 
 // The whole point of pshell: a widget is a program.
 //
@@ -69,7 +70,10 @@ BarWidget {
 
         onPressed: b => {
             if (root.cfg.onClick)
-                Quickshell.execDetached(["sh", "-c", String(root.cfg.onClick)]);
+                Quickshell.execDetached({
+                    command: ["sh", "-c", String(root.cfg.onClick)],
+                    environment: Proc.userEnv()
+                });
         }
     }
 
@@ -77,6 +81,7 @@ BarWidget {
     Process {
         id: poller
         command: ["sh", "-c", root.exec]
+        environment: Proc.userEnv()
         stdout: StdioCollector {
             onStreamFinished: root.apply(text)
         }
@@ -97,6 +102,7 @@ BarWidget {
     Process {
         running: root.streaming && root.exec !== ""
         command: ["sh", "-c", root.exec]
+        environment: Proc.userEnv()
         stdout: SplitParser {
             splitMarker: "\n"
             onRead: data => root.apply(data)

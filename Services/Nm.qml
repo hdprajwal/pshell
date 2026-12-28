@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Proc.js" as Proc
 
 // The one thing pshell still needs nmcli for: turning an SSID into a profile
 // uuid, so nm-connection-editor can be opened on it.
@@ -115,7 +116,10 @@ Singleton {
     function openEditor(uuid) {
         if (!uuid)
             return;
-        Quickshell.execDetached(["nm-connection-editor", "-e", String(uuid)]);
+        Quickshell.execDetached({
+            command: ["nm-connection-editor", "-e", String(uuid)],
+            environment: Proc.userEnv()
+        });
     }
 
     // The Wi-Fi rows in the bar and the control centre carry an SSID, because

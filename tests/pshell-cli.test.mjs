@@ -36,6 +36,7 @@ fi
     for a in "\$@"; do printf '\\t%s' "\$a"; done
     printf '\\n'
     printf 'DISPLAY=%s\\n' "\${WAYLAND_DISPLAY:-}"
+    printf 'MALLOC=%s\\n' "\${MALLOC_CONF-unset}"
 } >> "${log}"
 printf '%s' "\${QS_STDOUT:-}"
 exit "\${QS_EXIT:-0}"
@@ -142,6 +143,16 @@ function displays(box) {
         .map(line => line.slice("DISPLAY=".length));
 }
 
+// MALLOC_CONF as each qs saw it, with `unset` told apart from empty.
+function mallocConfs(box) {
+    if (!existsSync(box.log))
+        return [];
+    return readFileSync(box.log, "utf8")
+        .split("\n")
+        .filter(line => line.startsWith("MALLOC="))
+        .map(line => line.slice("MALLOC=".length));
+}
+
 // ------------------------------------------------------------ what it runs
 
 test("lock with no method locks", () => {
@@ -199,6 +210,37 @@ test("run starts the shell and forwards qs options", () => {
     run(box, ["run", "-d"]);
 
     assert.deepEqual(calls(box), [["-p", repo, "-d"]]);
+});
+
+test("run forwards every argument as it was given", () => {
+    const box = sandbox();
+    run(box, ["run", "-d", "--log-rules", "a b=true", ""]);
+
+    assert.deepEqual(calls(box), [["-p", repo, "-d", "--log-rules", "a b=true", ""]]);
+});
+
+test("run starts the shell with allocator options", () => {
+    const box = sandbox();
+    run(box, ["run"]);
+
+    assert.deepEqual(mallocConfs(box), ["narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never"]);
+});
+
+test("run keeps a MALLOC_CONF that is already set, even an empty one", () => {
+    for (const value of ["narenas:8", ""]) {
+        const box = sandbox();
+        run(box, ["run"], { MALLOC_CONF: value });
+
+        assert.deepEqual(mallocConfs(box), [value]);
+    }
+});
+
+test("only run sets the allocator options", () => {
+    const box = sandbox();
+    run(box, ["lock"]);
+    run(box, ["ipc", "show"]);
+
+    assert.deepEqual(mallocConfs(box), ["unset", "unset"]);
 });
 
 // --------------------------------------- the launcher, and the clipboard

@@ -11,8 +11,8 @@ Hansson, MIT licensed. The full licence text is in
 They are vendored from the `quattro` branch at commit
 `945549699026df6c888a6b1bd4e06fbf55a67595`, so an Omarchy widget that imports
 `qs.Ui` or `qs.Commons` finds the same types with the same behaviour it was
-written against. Everything is byte-identical to that commit except the two
-files below, which makes updating them a copy rather than a merge.
+written against. Everything is byte-identical to that commit except the
+modified files below, which makes updating them a copy rather than a merge.
 
 On top of that commit they carry one later upstream change: Omarchy's
 `b83d3df0840504299d3099ebf391eb8110527edd` ("Qualify shell palette references
@@ -50,6 +50,9 @@ to reach past its own overlay are gone. Both also gained a
 `horizontalContentInset`, the mirror of the `verticalContentInset` they
 already had, for panels that size themselves from their content. Nothing
 either of them already exposed has changed.
+
+`Ui/MultiSelect.qml` is modified. Its `optionsCommand` starts without the
+shell's own `MALLOC_CONF`, like every other command a widget picks.
 
 `Commons/Color.qml`, `Commons/Style.qml` and `Commons/Util.qml` are pshell's
 own. They implement the same interface as Omarchy's, but read pshell's

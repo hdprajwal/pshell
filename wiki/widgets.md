@@ -240,7 +240,7 @@ Charge and time remaining, with a power profile picker in the panel.
 
 Left click opens the panel. Right click shows or hides the percentage until the next restart.
 
-A low battery sends a notification at 20%, then again at 15%, 10% and 5%. Each one is sent once, and plugging in the charger starts it over. From 10% down the notification stays up until you dismiss it. This works with or without the widget on the bar.
+A low battery sends a notification at 20%, then again at 15%, 10% and 5%. Each one is sent once, so a loose plug does not repeat it. Charging above 20% starts them all over, and a smaller charge starts over any step the battery is now at least 5 points above. After a charge while the machine slept, the 20% one needs 25%. From 10% down the notification stays up until you dismiss it. This works with or without the widget on the bar.
 
 ## network
 

@@ -4,6 +4,7 @@ import QtQuick.Window
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
+import "../Services/Proc.js" as Proc
 
 // Searchable multi-select dropdown. Trigger shape matches Dropdown /
 // SearchableDropdown; the popup shows a search field, an optional refresh
@@ -218,6 +219,7 @@ Item {
     id: optionsProcess
     running: false
     command: []
+    environment: Proc.userEnv()
 
     property int seq: 0
 
