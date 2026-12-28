@@ -244,7 +244,7 @@ Panel {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
 
         // One width for every tab, deliberately. Sizing from the active tab
         // would make the panel jump sideways under the pointer every time you
@@ -252,11 +252,12 @@ Panel {
         // you used it. Only the height follows the content, and it eases so
         // the change reads as the same panel rather than a new one.
         contentWidth: panel.fittedContentWidth(root.panelWidth + panel.horizontalContentInset)
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
 
             // Left and right walk the tab strip, the way clicking it does.
             onMoveRequested: (dx, dy) => {

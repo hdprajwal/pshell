@@ -101,14 +101,15 @@ Panel {
         owner: root
         bar: root.bar
         open: root.hostsPanel
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
         contentWidth: panel.fittedContentWidth(root.panelWidth + panel.horizontalContentInset)
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
 
             anchors.fill: parent
+            implicitHeight: column.implicitHeight
             onCloseRequested: root.close()
             onTabRequested: direction => root.switchPanel(direction)
 

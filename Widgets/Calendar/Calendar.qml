@@ -45,7 +45,7 @@ Panel {
             // Opening always lands on the current month. Reopening to
             // whatever you paged to last week is never what you wanted.
             if (root.opened)
-                month.reset();
+                panel.ensureContent().month.reset();
         }
     }
 
@@ -55,16 +55,20 @@ Panel {
         owner: root
         bar: root.bar
         open: root.opened
-        focusTarget: keyCatcher
+        focusTarget: panel.loadedContent
         // Sized from the month, which has a width of its own from its cell
         // size. Omarchy pins its panels to one width instead; a calendar is
         // the case where that would either crop the grid or pad around it.
-        contentWidth: panel.fittedContentWidth(column.implicitWidth + panel.horizontalContentInset)
-        contentHeight: panel.fittedContentHeight(column.implicitHeight)
+        contentWidth: panel.fittedContentWidth((panel.loadedContent ? panel.loadedContent.implicitWidth : 0) + panel.horizontalContentInset)
+        contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-        PanelKeyCatcher {
+        content: PanelKeyCatcher {
             id: keyCatcher
+            readonly property alias month: month
+
             anchors.fill: parent
+            implicitWidth: column.implicitWidth
+            implicitHeight: column.implicitHeight
 
             // Left/right steps a month, the way the chevrons do.
             onMoveRequested: (dx, dy) => {
