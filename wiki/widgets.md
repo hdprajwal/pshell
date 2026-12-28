@@ -128,7 +128,9 @@ A red dot while a program is using the microphone or the camera. Click it to see
 The two halves work differently:
 
 - **Microphone.** A recording is a Pipewire stream, so pshell hears about it at once and shows the program's name.
-- **Camera.** Most programs open `/dev/videoN` directly, which sends no event. pshell checks every `interval` seconds, so the dot can be that late. It can tell the camera is in use, but not by which program.
+- **Camera.** Most programs open `/dev/videoN` directly, which sends no event. pshell checks every `interval` seconds, so the dot can be that late. It can tell the camera is in use, but not by which program. It cannot see a camera opened by another user or by root.
+
+For a USB camera the check costs almost nothing while the camera is closed. While one is open, or if you have another kind of camera (a virtual camera such as OBS's, for example), each check runs `fuser`, which looks through every open file and uses more CPU. Raise `interval` if that matters to you.
 
 Set `showCamera` to `false` to stop checking the camera.
 

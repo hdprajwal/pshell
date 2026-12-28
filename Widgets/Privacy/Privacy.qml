@@ -67,11 +67,11 @@ BarIndicator {
         text: root.detailText
     }
 
-    // fuser exits non-zero when nothing holds the device, which is the whole
-    // test; the device list is globbed so a webcam on video2 still counts.
+    // Prints yes or no. The script says how it knows, and why it does not
+    // run fuser every time.
     Process {
         id: cameraProbe
-        command: ["sh", "-c", "fuser /dev/video* >/dev/null 2>&1 && echo yes || echo no"]
+        command: ["sh", Quickshell.shellDir + "/Services/camera.sh"]
 
         stdout: StdioCollector {
             onStreamFinished: root.cameraActive = String(text).trim() === "yes"
