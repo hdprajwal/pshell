@@ -91,8 +91,10 @@ PanelWindow {
   // Overlay while open, Top while fading out. Hyprland only works out again
   // what is under a still pointer when a surface changes layer or unmaps, not
   // when its mask changes, so without this a second click on the same spot
-  // would still go to the closing panel.
-  WlrLayershell.layer: open ? WlrLayer.Overlay : WlrLayer.Top
+  // would still go to the closing panel. Overlay while hidden too, because
+  // Hyprland ignores a layer change that comes with the map, and a panel
+  // opened by a switch can become visible before this is worked out again.
+  WlrLayershell.layer: open || !visible ? WlrLayer.Overlay : WlrLayer.Top
   // Keyboard focus follows `open` (NOT `visible`). The window remains
   // mapped during the fade-out so the opacity animation has something to
   // animate, but keyboard/click ownership must release the moment the

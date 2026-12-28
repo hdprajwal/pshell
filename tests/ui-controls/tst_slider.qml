@@ -56,7 +56,9 @@ Item {
                 { tag: "down", x: 0, y: -120, value: 0.45 },
                 { tag: "left", x: 120, y: 0, value: 0.5 },
                 { tag: "right", x: -120, y: 0, value: 0.5 },
-                { tag: "mostly down", x: 40, y: -120, value: 0.45 }
+                { tag: "mostly down", x: 40, y: -120, value: 0.45 },
+                { tag: "mostly left", x: 120, y: -8, value: 0.5 },
+                { tag: "mostly right", x: -120, y: 8, value: 0.5 }
             ];
         }
 
@@ -64,7 +66,7 @@ Item {
             const slider = make({ value: 0.5 });
             mouseWheel(slider, 150, slider.height / 2, data.x, data.y);
             fuzzyCompare(slider.value, data.value, 0.0001);
-            compare(moved.count, data.y === 0 ? 0 : 1);
+            compare(moved.count, data.value === 0.5 ? 0 : 1);
         }
 
         function test_knobSitsOnFillEnd_data() {

@@ -64,7 +64,8 @@ fixes, and nothing else from those commits:
 - `0ba7646112c5e4c4b21917cf0a94fbb59885df50`: `PanelSlider` places its track,
   fill, ticks, knob and pointer on one scale, without the right-to-left part.
 - `703e2e63d69a6d23e61c17fe0cf6ee7b60679a32`: `PanelSlider` ignores a sideways
-  scroll. Only that line is taken.
+  scroll. Only that line is taken, and it is widened to a scroll that is mostly
+  sideways.
 
 The rest of what differs in those files is pshell's own. `Dropdown` closes its
 list when it is hidden, `SearchableDropdown` shows its options as plain text,
@@ -75,7 +76,8 @@ A few more files have small changes of pshell's own. `Ui/Button.qml`,
 `Ui/PanelHero.qml` and `Ui/PanelToolTip.qml` show text from other programs as
 plain text, `Ui/NumberField.qml` has a `revert()`, `Ui/WidgetButton.qml`
 follows the bar's font size, and `Ui/Panel.qml` registers its IPC target with
-`Services/PanelIpc.qml` so a call reaches the focused monitor.
+`Services/PanelIpc.qml` so a call reaches the focused monitor. `Ui/qmldir` also
+lists pshell's own four types.
 
 `Commons/Color.qml`, `Commons/Style.qml` and `Commons/Util.qml` are pshell's
 own. They implement the same interface as Omarchy's, but read pshell's

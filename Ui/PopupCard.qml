@@ -72,8 +72,15 @@ PanelWindow {
     // then (see the mask), and Hyprland only works out again what is under a
     // still pointer when a surface changes layer or unmaps, not when its mask
     // changes. Without the move a second click on the same spot would still
-    // go to the closing card. A hover card never had the pointer to give back.
-    WlrLayershell.layer: open || triggerMode === "hover" ? WlrLayer.Top : WlrLayer.Overlay
+    // go to the closing card. A hover card never had the pointer to give back,
+    // and a card closed by another panel stays on Top so that it fades out
+    // under that panel. Top while hidden too, because Hyprland ignores a layer
+    // change that comes with the map.
+    //
+    // The cost: a card that a fullscreen window was covering shows over that
+    // window for its fade.
+    readonly property bool _replaced: !!bar && !!bar.activePopout && bar.activePopout !== coordinatorKey
+    WlrLayershell.layer: open || !visible || _replaced || triggerMode === "hover" ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     anchors {
