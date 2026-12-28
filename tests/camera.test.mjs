@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, symlinkSync, existsSync, openSync, closeSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, symlinkSync, existsSync, openSync, closeSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,20 +12,34 @@ const script = join(repo, "Services", "camera.sh");
 const sh = spawnSync("sh", ["-c", "command -v sh"]).stdout.toString().trim();
 
 // The real Services/camera.sh against a made-up /dev and /sys, and a fake
-// fuser that writes down that it ran. No test looks at a real camera.
+// fuser that writes down what it was asked. No test looks at a real camera.
 function sandbox(t) {
     const root = mkdtempSync(join(tmpdir(), "pshell-camera-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const box = { root, dev: join(root, "dev"), sys: join(root, "sys"), bin: join(root, "bin"), log: join(root, "fuser.log") };
     for (const d of [box.dev, box.bin, join(box.sys, "module"), join(box.sys, "class", "video4linux")])
         mkdirSync(d, { recursive: true });
-    fuser(box, false);
+    fuser(box);
     return box;
 }
 
-function fuser(box, found) {
+// A fuser that finds the named nodes open, and like the real one says so on
+// stderr as "/dev/video0:", with the process ids on stdout. It only finds
+// what it was asked about.
+function fuser(box, ...open) {
     const path = join(box.bin, "fuser");
-    writeFileSync(path, `#!${sh}\necho "$@" >> "${box.log}"\nexit ${found ? 0 : 1}\n`);
+    const cases = open.map(n => `${join(box.dev, n)}) echo "$f:" >&2; echo 1234; found=0 ;;`).join("\n");
+    writeFileSync(path, `#!${sh}
+printf '%s\\n' "$@" >> "${box.log}"
+found=1
+for f; do
+case "$f" in
+${cases}
+*) ;;
+esac
+done
+exit $found
+`);
     chmodSync(path, 0o755);
 }
 
@@ -50,6 +64,7 @@ function camera(box, node, driver) {
 }
 
 function run(box, path = box.bin) {
+    rmSync(box.log, { force: true });
     const out = spawnSync(sh, [script, box.dev, box.sys], { env: { PATH: path } });
     assert.equal(out.status, 0, out.stderr.toString());
     assert.equal(out.stderr.toString(), "");
@@ -61,7 +76,7 @@ test("an idle USB camera is not in use, and fuser is not run", t => {
     module(box, "uvcvideo", 0);
     camera(box, "video0", "uvcvideo");
     camera(box, "video1", "uvcvideo");
-    fuser(box, true);
+    fuser(box, "video0");
     assert.deepEqual(run(box), { answer: "no", scanned: false });
 });
 
@@ -73,15 +88,36 @@ test("a USB camera whose driver is held is in use when fuser finds it open", t =
     const box = sandbox(t);
     module(box, "uvcvideo", 1);
     camera(box, "video0", "uvcvideo");
-    fuser(box, true);
+    fuser(box, "video0");
     assert.deepEqual(run(box), { answer: "yes", scanned: true });
 });
 
-test("a USB camera whose driver is held for something else is not in use", t => {
+test("a USB camera held only through its media node is not in use", t => {
     const box = sandbox(t);
     module(box, "uvcvideo", 1);
     camera(box, "video0", "uvcvideo");
+    writeFileSync(join(box.dev, "media0"), "");
+    fuser(box, "media0");
     assert.deepEqual(run(box), { answer: "no", scanned: true });
+    fuser(box, "video0", "media0");
+    assert.deepEqual(run(box), { answer: "yes", scanned: true });
+});
+
+test("a USB camera held by nobody fuser can see is in use", t => {
+    const box = sandbox(t);
+    module(box, "uvcvideo", 1);
+    camera(box, "video0", "uvcvideo");
+    writeFileSync(join(box.dev, "media0"), "");
+    assert.deepEqual(run(box), { answer: "yes", scanned: true });
+});
+
+test("a USB camera closed while fuser was looking is not in use", t => {
+    const box = sandbox(t);
+    module(box, "uvcvideo", 1);
+    camera(box, "video0", "uvcvideo");
+    const path = join(box.bin, "fuser");
+    writeFileSync(path, `#!${sh}\necho 0 > "${join(box.sys, "module", "uvcvideo", "refcnt")}"\nexit 1\n`);
+    assert.equal(run(box).answer, "no");
 });
 
 test("a count that cannot be read asks fuser", t => {
@@ -89,8 +125,10 @@ test("a count that cannot be read asks fuser", t => {
         const box = sandbox(t);
         module(box, "uvcvideo", users);
         camera(box, "video0", "uvcvideo");
-        fuser(box, true);
+        fuser(box, "video0");
         assert.deepEqual(run(box), { answer: "yes", scanned: true }, String(users));
+        fuser(box);
+        assert.deepEqual(run(box), { answer: "no", scanned: true }, String(users));
     }
 });
 
@@ -99,22 +137,35 @@ test("a camera on another driver asks fuser, whatever that driver's count", t =>
         const box = sandbox(t);
         module(box, "other", 0);
         camera(box, "video0", driver);
-        fuser(box, true);
+        fuser(box, "video0");
         assert.deepEqual(run(box), { answer: "yes", scanned: true }, String(driver));
-        fuser(box, false);
+        fuser(box);
         assert.equal(run(box).answer, "no", String(driver));
     }
 });
 
-test("an idle USB camera does not hide another camera in use", t => {
-    for (const [usb, other] of [["video0", "video1"], ["video1", "video0"]]) {
+test("every node counts, not only the first ones", t => {
+    // A virtual camera beside a USB one, which has two nodes of its own.
+    for (const open of ["video2", "video10"]) {
         const box = sandbox(t);
         module(box, "uvcvideo", 0);
-        camera(box, usb, "uvcvideo");
-        camera(box, other, null);
-        fuser(box, true);
-        assert.deepEqual(run(box), { answer: "yes", scanned: true });
+        camera(box, "video0", "uvcvideo");
+        camera(box, "video1", "uvcvideo");
+        camera(box, open, null);
+        fuser(box, open);
+        assert.deepEqual(run(box), { answer: "yes", scanned: true }, open);
+        const asked = readFileSync(box.log, "utf8").trim().split("\n");
+        for (const node of ["video0", "video1", open])
+            assert.ok(asked.includes(join(box.dev, node)), node);
     }
+});
+
+test("video1 is not mistaken for video10", t => {
+    const box = sandbox(t);
+    camera(box, "video1", null);
+    const path = join(box.bin, "fuser");
+    writeFileSync(path, `#!${sh}\necho "Specified filename ${box.dev}/video1 does not exist." >&2\necho "${box.dev}/video10:" >&2\nexit 1\n`);
+    assert.equal(run(box).answer, "no");
 });
 
 test("without fuser, a held USB driver counts as in use", t => {
@@ -126,14 +177,46 @@ test("without fuser, a held USB driver counts as in use", t => {
     assert.equal(run(box, "/nonexistent").answer, "no");
 });
 
+test("without fuser, a camera that cannot be checked is unknown, not idle", t => {
+    const other = sandbox(t);
+    camera(other, "video0", null);
+    assert.equal(run(other, "/nonexistent").answer, "unknown");
+
+    const unread = sandbox(t);
+    module(unread, "uvcvideo", null);
+    camera(unread, "video0", "uvcvideo");
+    assert.equal(run(unread, "/nonexistent").answer, "unknown");
+});
+
+test("with no arguments it looks at the real /dev and /sys", t => {
+    // The fake fuser answers, so this reads /sys and opens nothing.
+    const box = sandbox(t);
+    const out = spawnSync(sh, ["-x", script], { env: { PATH: box.bin } });
+    assert.equal(out.status, 0);
+    assert.match(out.stderr.toString(), /^\+ dev=\/dev$/m);
+    assert.match(out.stderr.toString(), /^\+ sys=\/sys$/m);
+});
+
 test("the real fuser sees a node held open", t => {
     const real = spawnSync("sh", ["-c", "command -v fuser"]).stdout.toString().trim();
     if (real === "")
         return t.skip("fuser is not installed");
     const box = sandbox(t);
-    camera(box, "video0", null);
-    const fd = openSync(join(box.dev, "video0"));
-    assert.equal(run(box, dirname(real)).answer, "yes");
-    closeSync(fd);
+    module(box, "uvcvideo", 1);
+    camera(box, "video0", "uvcvideo");
+    writeFileSync(join(box.dev, "media0"), "");
+    const media = openSync(join(box.dev, "media0"));
     assert.equal(run(box, dirname(real)).answer, "no");
+    const video = openSync(join(box.dev, "video0"));
+    assert.equal(run(box, dirname(real)).answer, "yes");
+    closeSync(video);
+    assert.equal(run(box, dirname(real)).answer, "no");
+    closeSync(media);
+});
+
+test("the privacy widget runs the script and logs an answer it does not know", () => {
+    const source = readFileSync(join(repo, "Widgets", "Privacy", "Privacy.qml"), "utf8");
+    assert.match(source, /command: \["sh", Quickshell\.shellDir \+ "\/Services\/camera\.sh"\]/);
+    assert.match(source, /answer === "unknown"\)\s*root\.cameraWarn\(/);
+    assert.match(source, /answer !== "yes" && answer !== "no"\)\s*root\.cameraWarn\(/);
 });
