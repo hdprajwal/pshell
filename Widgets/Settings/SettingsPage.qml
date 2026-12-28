@@ -35,7 +35,8 @@ Item {
     // and it turning true is the page being opened again.
     //
     // `visible` alone is the tab half of that. It stays true when the window
-    // closes, so an edit left open survives a close but not a tab switch.
+    // closes, so closing does not drop an edit the way a tab switch does: it
+    // is kept, or saved if another window then takes the keyboard.
     readonly property bool onScreen: visible && SettingsApp.visible
 
     // Leaving a tab drops an unfinished edit, it does not save it. A number

@@ -65,7 +65,7 @@ FloatingWindow {
             weather: weatherPage,
             about: aboutPage
         })
-    readonly property string shownTab: SettingsApp.currentTab in pages ? SettingsApp.currentTab : "about"
+    readonly property string shownTab: pages.hasOwnProperty(SettingsApp.currentTab) ? SettingsApp.currentTab : "about"
 
     // A page is built the first time its tab is chosen and then kept, hidden,
     // for as long as the window is. A single Loader swapping pages rebuilt
