@@ -13,10 +13,10 @@
 #   2. Setup. The checkout, config.json, the `pshell` command on PATH, the
 #      AI usage helper, and walker's elephant service.
 #
-# What it will not do: start the bar, edit your Hyprland config, or enable
-# system services. A second bar next to a running one is two bars; your
-# Hyprland config is yours; and switching on NetworkManager on a machine
-# that runs iwd takes the network down. It prints those steps instead.
+# What it will not do: start the bar, enable system services, or edit your
+# Hyprland config without asking. A second bar next to a running one is two
+# bars, and switching on NetworkManager on a machine that runs iwd takes the
+# network down. It prints those steps instead.
 #
 # With --update it does neither: it brings the checkout up to date, rebuilds
 # the AI usage helper and restarts the shell. `pshell self-update` runs that.
@@ -43,7 +43,8 @@ Installs the packages pshell uses, then sets it up.
 
 The checkout is the one this script sits in. Run from anywhere else (piped
 from curl, say), it uses $PSHELL_DIR, then the checkout ~/.local/bin/pshell
-links to, then ~/.config/quickshell/pshell, and clones if there is none.
+links to, then ~/.config/quickshell/pshell. It clones if there is none, and
+updates the one there is.
 EOF
 }
 
@@ -235,7 +236,10 @@ EOF
 
 # ---------------------------------------------------------------- setup
 
+# Sets checkout, and old_install when it was there before and is not the one
+# this script sits in.
 find_checkout() {
+    old_install=0
     # Piped into sh, $0 is "sh", which says nothing about where we are.
     case $0 in
         *install.sh)
@@ -251,6 +255,7 @@ find_checkout() {
     fi
     checkout=${checkout:-$HOME/.config/quickshell/pshell}
     if [ -f "$checkout/shell.qml" ]; then
+        old_install=1
         return
     fi
     [ "$update" = 0 ] || die "there is no pshell in $checkout to update"
@@ -324,7 +329,6 @@ build_helper() {
 }
 
 do_setup() {
-    find_checkout
     conf=$HOME/.config/pshell
 
     say "Setting up pshell from $checkout"
@@ -339,7 +343,8 @@ do_setup() {
 
     link "$checkout/bin/pshell" "$bin/pshell"
 
-    build_helper
+    # An update has just built it.
+    [ "$update" = 1 ] || build_helper
 
     # elephant is a user service. `elephant service enable` writes the unit
     # but does not start it, and walker without it finds nothing.
@@ -356,6 +361,54 @@ do_setup() {
     next_steps
 }
 
+# Offers to add the line that starts pshell with Hyprland, and prints it when
+# there is nobody to ask, no config to add it to, or the answer is not yes.
+autostart() {
+    # Hyprland hands the command to sh, which needs quotes around a space.
+    exe=$checkout/bin/pshell
+    case $exe in *[!A-Za-z0-9_./-]*) exe="'$exe'" ;; esac
+    conf_line="exec-once = $exe run"
+    lua_line="hl.on(\"hyprland.start\", function() hl.exec_cmd(\"$exe run\") end)"
+
+    # Hyprland reads hyprland.lua instead of hyprland.conf when it is there.
+    file=''
+    if [ -f "$hypr/hyprland.lua" ]; then
+        # Lua allows nothing after a return at the end of the file.
+        if ! grep -q '^return' "$hypr/hyprland.lua"; then
+            file=$hypr/hyprland.lua
+            line=$lua_line
+            comment='--'
+        fi
+    elif [ -f "$hypr/hyprland.conf" ]; then
+        file=$hypr/hyprland.conf
+        line=$conf_line
+        comment='#'
+    fi
+
+    if [ -n "$file" ] && [ "$dry" = 0 ] && [ -t 0 ]; then
+        note "to start pshell with Hyprland, $file needs this line:"
+        note "    $line"
+        printf '    Add it now? [y/N] '
+        read -r answer || answer=''
+        case $answer in
+            [Yy]|[Yy][Ee][Ss])
+                if printf '\n%s pshell\n%s\n' "$comment" "$line" >>"$file"; then
+                    note "added; pshell starts at your next login"
+                    return
+                fi
+                warn "could not write to $file"
+                ;;
+        esac
+        note "not added; you can add it yourself"
+        return
+    fi
+
+    note "start pshell with Hyprland. In hyprland.conf:"
+    note "    $conf_line"
+    note "or in hyprland.lua (Hyprland 0.55 and later):"
+    note "    $lua_line"
+}
+
 next_steps() {
     say "Next steps"
 
@@ -368,16 +421,13 @@ next_steps() {
     # pshell command's own `run`. A bare mention of pshell does not, since
     # hypridle.conf names it for the lock command.
     hypr=$HOME/.config/hypr
-    if grep -rqsF --exclude-dir=.git -e "pshell run" "$hypr" 2>/dev/null; then
+    if grep -rqsF --exclude-dir=.git -e "pshell run" -e "pshell' run" "$hypr" 2>/dev/null; then
         note "your Hyprland config already starts pshell"
     elif grep -rqsF --exclude-dir=.git -e "qs -p $checkout" -e "quickshell/pshell" "$hypr" 2>/dev/null; then
         note "your Hyprland config already starts pshell. If it uses \`qs -p\`, this uses less memory:"
         note "    $checkout/bin/pshell run"
     else
-        note "start pshell with Hyprland. In hyprland.conf:"
-        note "    exec-once = $checkout/bin/pshell run"
-        note "or in hyprland.lua (Hyprland 0.55 and later):"
-        note "    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"$checkout/bin/pshell run\") end)"
+        autostart
     fi
 
     # pshell is the notification server, and only one can own the name.
@@ -401,7 +451,15 @@ next_steps() {
         fi
     done
 
-    note "then run: pshell run"
+    # Only fails when no shell is running from this checkout.
+    if "$checkout/bin/pshell" lock isLocked >/dev/null 2>&1; then
+        note "pshell is running"
+    else
+        case ":$PATH:" in
+            *":$bin:"*) note "then start it: pshell run -d" ;;
+            *) note "then start it: $bin/pshell run -d" ;;
+        esac
+    fi
 }
 
 # ---------------------------------------------------------------- update
@@ -410,7 +468,6 @@ in_checkout() { git -C "$checkout" "$@"; }
 
 # Everything that can stop an update is checked before any file changes.
 do_update() {
-    find_checkout
     have git || die "git is needed to update pshell"
     [ -e "$checkout/.git" ] || die "$checkout is not a git clone, so it cannot be updated"
 
@@ -548,10 +605,32 @@ restart_failed() {
 # Called on the last line, so sh has read the whole script before anything
 # runs. An update replaces this file, and a download can stop halfway.
 main() {
+    # Piped into sh, stdin is this script, so pacman's questions are asked
+    # on the terminal.
+    case $0 in
+        *install.sh) steps ;;
+        *)
+            if [ ! -t 0 ] && (: </dev/tty) 2>/dev/null; then
+                steps </dev/tty
+            else
+                steps
+            fi
+            ;;
+    esac
+}
+
+steps() {
     [ "$dry" = 0 ] || say "Dry run: nothing will be changed"
     [ "$packages" = 0 ] || install_packages
-    [ "$setup" = 0 ] || do_setup
-    [ "$update" = 0 ] || do_update
+    if [ "$setup" = 1 ] || [ "$update" = 1 ]; then
+        find_checkout
+        # Installing over an install that is already there updates it.
+        if [ "$old_install" = 1 ] && [ -e "$checkout/.git" ]; then
+            update=1
+        fi
+        [ "$update" = 0 ] || do_update
+        [ "$setup" = 0 ] || do_setup
+    fi
     say "Done"
 }
 
