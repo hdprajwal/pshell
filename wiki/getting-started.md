@@ -1,6 +1,6 @@
 # Getting started
 
-This page covers installing pshell, starting it, installing the `pshell` command, and starting pshell with Hyprland.
+This page covers installing pshell, updating it, starting it, installing the `pshell` command, and starting pshell with Hyprland.
 
 ## Install
 
@@ -29,6 +29,7 @@ It is safe to run again.
 | `--no-aur` | Install only from the repos, and list what it could not get. |
 | `--skip-packages` | Only do the setup. |
 | `--skip-setup` | Only install packages. |
+| `--update` | Only update pshell, see [Updating](#updating). |
 
 ### By hand
 
@@ -43,6 +44,30 @@ pshell run
 ```
 
 `~/.local/bin` must be on your `PATH` for the last line to work. The symlink installs the `pshell` command, described [below](#the-pshell-command). `pshell run` starts the shell, with [settings that make it use less memory](#memory-use). You should see a bar at the top of the screen. Your settings live in `~/.config/pshell/config.json`, and the bar reloads by itself when you save it. See [Configuration](configuration.md).
+
+## Updating
+
+```sh
+pshell self-update
+```
+
+This pulls the new commits from GitHub and lists them, rebuilds the [AI usage](ai-usage.md) helper, and restarts the shell. It updates the checkout the `pshell` command [belongs to](#where-it-looks-for-the-shell), wherever that is.
+
+If it answers `self-update needs a method`, your version is from before the command existed. Run this once instead. It does the same, and gives you the command:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hdprajwal/pshell/main/install.sh | sh -s -- --update
+```
+
+- `config.json` is not touched.
+- Local edits to pshell's own files are kept. If an edit and the update change the same lines, the update stops before it changes anything and names the files.
+- It also stops, and says why, when the checkout is not on `main`, when it has commits that are not on GitHub, or when the screen is locked.
+- If the new version does not start, the update is undone and the old version is started again.
+- It does not install packages. If a new feature needs one, run `install.sh` again.
+
+`pshell updates` is something else: it is about [system packages](session.md#system-updates).
+
+If you pulled by hand, `pshell restart` starts the new version. Saving a file reloads the shell too, but some settings are only read when it starts.
 
 ## Other programs
 

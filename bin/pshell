@@ -9,7 +9,8 @@
 # upgrade. What this saves is knowing where the checkout lives, which is the
 # only part of those commands that was ever hard to remember.
 #
-# One command is not that: `launcher` runs walker, because that is the one
+# `run`, `restart` and `self-update` manage the shell itself. One more
+# command is not a rewrite: `launcher` runs walker, because that is the one
 # job pshell hands to someone else. The case block says why it is here
 # rather than in the keybind.
 
@@ -162,6 +163,8 @@ usage: pshell <command> [arguments]
   unlock                  unlock it, for when the password will not take
   preview                 draw the lockscreen in a window, without locking
   run [qs options]        start the shell
+  restart                 stop the running shell and start it again
+  self-update             update pshell itself, then restart it
   ipc <arguments>         pass straight through to qs ipc
 
   launcher                open the application launcher (walker)
@@ -260,6 +263,75 @@ call() {
     fi
 }
 
+# ------------------------------------------------------------------ restart
+
+instance_pid() {
+    qs list -p "$dir" 2>/dev/null | sed -n 's/^ *Process ID: //p' | head -n 1
+}
+
+answers() {
+    qs -p "$dir" ipc call pshell.lock isLocked >/dev/null 2>&1
+}
+
+# The new shell gets the environment the old one was started with, not this
+# terminal's, so it is the same as the one Hyprland started. It is kept in a
+# file until the new shell is up, so a failed restart can be tried again.
+restart() {
+    environment=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pshell-restart.env
+    pid=$(instance_pid)
+
+    if [ -n "$pid" ]; then
+        # The lock is part of the shell, so stopping it breaks the session.
+        if [ "$(qs -p "$dir" ipc call pshell.lock isLocked 2>/dev/null)" = true ]; then
+            echo "pshell: the screen is locked. Unlock it, then run: pshell restart" >&2
+            exit 1
+        fi
+
+        (umask 077 && cat "/proc/$pid/environ" >"$environment")
+
+        # From here on, Ctrl-C would leave you with no shell.
+        trap : HUP INT TERM
+        qs kill --pid "$pid" >/dev/null 2>&1 || true
+        tries=0
+        while [ "$(instance_pid)" = "$pid" ]; do
+            tries=$((tries + 1))
+            if [ "$tries" -gt 50 ]; then
+                echo "pshell: the running shell (process $pid) did not stop" >&2
+                exit 1
+            fi
+            sleep 0.1
+        done
+    elif [ ! -s "$environment" ]; then
+        echo "pshell: the shell is not running. Start it with: pshell run" >&2
+        exit 1
+    fi
+
+    # MALLOC_CONF is left out because the old value would hide a new default.
+    # The rest is what Quickshell sets when it restarts itself after a crash.
+    # shellcheck disable=SC2016 # expanded by the inner sh
+    out=$(cd "$HOME" && xargs -0 sh -c 'exec env -i "$@" \
+        env -u MALLOC_CONF -u __QUICKSHELL_CRASH_INFO_FD \
+        -u __QUICKSHELL_CRASH_DUMP_FD -u __QUICKSHELL_CRASH_DUMP_PID \
+        -u __QUICKSHELL_CRASH_LOG_FD -u __QUICKSHELL_CRASH_SIGNAL \
+        ${MALLOC_CONF+"MALLOC_CONF=$MALLOC_CONF"} \
+        "$0" run --daemonize' "$dir/bin/pshell" <"$environment" 2>&1) || true
+
+    # qs exits 0 even when the QML does not load, so ask the shell itself.
+    tries=0
+    until answers; do
+        tries=$((tries + 1))
+        if [ "$tries" -gt 50 ] || [ -z "$(instance_pid)" ]; then
+            printf '%s\n' "$out" >&2
+            echo "pshell: the shell did not start. Try again with: pshell restart" >&2
+            exit 1
+        fi
+        sleep 0.2
+    done
+
+    rm -f "$environment"
+    echo "pshell: restarted"
+}
+
 # ----------------------------------------------------------------- dispatch
 
 if [ $# -eq 0 ]; then
@@ -288,6 +360,22 @@ run)
     export MALLOC_CONF
 
     exec qs -p "$dir" "$@"
+    ;;
+restart)
+    no_arguments restart $#
+    need_qs
+    ensure_display
+    restart
+    ;;
+self-update)
+    no_arguments self-update $#
+    exec "$dir/install.sh" --update
+    ;;
+update)
+    # One letter away from `updates`, which is about system packages.
+    echo "pshell: to update pshell itself, run: pshell self-update" >&2
+    echo "pshell: for system package updates, run: pshell updates" >&2
+    exit 1
     ;;
 ipc)
     need_qs

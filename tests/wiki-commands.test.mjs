@@ -160,6 +160,8 @@ const shortForms = new Map([
     ["unlock", /^unlock\)$/m],
     ["preview", /^preview\)$/m],
     ["run", /^run\)$/m],
+    ["restart", /^restart\)$/m],
+    ["self-update", /^self-update\)$/m],
     ["ipc", /^ipc\)$/m],
     ["launcher", /^launcher\)$/m],
     ["clipboard", /^clipboard\)$/m],

@@ -26,6 +26,14 @@ exec-once = ~/.config/quickshell/pshell/bin/pshell run
 
 [Getting started](wiki/getting-started.md) has the details, including installing by hand, a Lua config, the optional programs each feature uses, and what to do if another shell is already running.
 
+## Update
+
+```sh
+pshell self-update
+```
+
+It pulls the new commits, rebuilds the AI usage helper and restarts the shell. Your `config.json` and any local edits to the code are kept. If your copy is too old to have the command, see [Updating](wiki/getting-started.md#updating).
+
 ## What it does
 
 - **A bar** with 23 built-in widgets, plus your own scripts and QML widgets. See [Configuration](wiki/configuration.md), [Built-in widgets](wiki/widgets.md), [Script widgets](wiki/script-widgets.md) and [QML widgets](wiki/qml-widgets.md).

@@ -173,7 +173,7 @@ test("setup writes config.json, links the command and builds the helper from the
     assert.ok(lstatSync(link).isSymbolicLink());
     assert.equal(readlinkSync(link), join(box.checkout, "bin", "pshell"));
 
-    assert.deepEqual(calls(box, "go")[0], ["build", "-o", join(box.home, ".local", "bin", "pshell-agents"), "./cmd/pshell-agents"]);
+    assert.deepEqual(calls(box, "go")[0], ["build", "-buildvcs=false", "-o", join(box.home, ".local", "bin", "pshell-agents"), "./cmd/pshell-agents"]);
     assert.deepEqual(calls(box, "cwd")[0], [box.checkout]);
 });
 
