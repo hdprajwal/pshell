@@ -176,6 +176,7 @@ FloatingWindow {
     readonly property var pages: ({
             wallpaper: wallpaperPage,
             theme: themePage,
+            bar: barPage,
             notifications: notificationsPage,
             sound: soundPage,
             weather: weatherPage,
@@ -193,6 +194,12 @@ FloatingWindow {
         id: themePage
 
         ThemePage {}
+    }
+
+    Component {
+        id: barPage
+
+        BarPage {}
     }
 
     Component {

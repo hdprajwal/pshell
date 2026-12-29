@@ -117,7 +117,7 @@ Variants {
         margins {
             top: atTop ? Style.gapsOut + (Config.position === "top" ? barClearance : 0) : 0
             bottom: atTop ? 0 : Style.gapsOut + (Config.position === "bottom" ? barBottomClearance : 0)
-            right: Style.gapsOut
+            right: Style.gapsOut + (Config.position === "right" ? Style.bar.sizeVertical + Style.spacing.barMarginRight : 0)
         }
 
         implicitWidth: Style.space(380)

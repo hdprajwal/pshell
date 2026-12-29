@@ -20,6 +20,9 @@ QtObject {
         readonly property int caption: 10
         readonly property int body: 12
         readonly property int title: 14
+        readonly property int bodySmall: 11
+        readonly property int icon: 14
+        readonly property string symbolFamily: "sans-serif"
     }
 
     readonly property QtObject spacing: QtObject {
@@ -29,7 +32,10 @@ QtObject {
         readonly property int labelGap: 4
         readonly property int popupPadding: 12
         readonly property int inputPaddingY: 4
+        readonly property int sm: 4
         readonly property int md: 6
+        readonly property int lg: 8
+        readonly property int controlPaddingY: 4
         readonly property int controlGap: 8
         readonly property int rowGap: 8
         readonly property int controlPaddingX: 10

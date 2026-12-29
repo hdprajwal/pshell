@@ -36,7 +36,8 @@ Panel {
         id: button
         anchors.fill: parent
         bar: root.bar
-        text: Qt.formatDateTime(clock.date, root.format)
+        readonly property string time: Qt.formatDateTime(clock.date, root.format)
+        text: vertical ? Util.stackWords(time) : time
 
         onPressed: b => {
             if (b !== Qt.LeftButton)

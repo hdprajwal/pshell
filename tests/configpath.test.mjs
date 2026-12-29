@@ -99,3 +99,56 @@ test("parseObject rejects valid JSON that is not an object", () => {
   for (const text of ["null", "42", '"top"', "true", "[]", '[{"type": "clock"}]'])
     assert.equal(Cfg.parseObject(text), null, text);
 });
+
+// ------------------------------------------------------ places on the bar
+
+const TWO_SCRIPTS = {
+  size: 30,
+  left: [{ exec: "a" }, { exec: "b", interval: 5 }],
+  center: [],
+  right: [{ type: "clock" }]
+};
+
+test("setEntry changes the widget at that place and no other", () => {
+  const next = Cfg.setEntry(TWO_SCRIPTS, "left", 1, "interval", 9);
+  assert.deepEqual(next.left, [{ exec: "a" }, { exec: "b", interval: 9 }]);
+  assert.equal(TWO_SCRIPTS.left[1].interval, 5);
+  assert.equal(next.size, 30);
+});
+
+test("setEntry takes the key out for undefined but keeps false, 0 and empty", () => {
+  assert.deepEqual(Cfg.setEntry(TWO_SCRIPTS, "left", 1, "interval", undefined).left[1], { exec: "b" });
+  assert.equal(Cfg.setEntry(TWO_SCRIPTS, "left", 1, "exec", "").left[1].exec, "");
+  assert.equal(Cfg.setEntry(TWO_SCRIPTS, "left", 1, "interval", 0).left[1].interval, 0);
+  assert.equal(Cfg.setEntry(TWO_SCRIPTS, "right", 0, "x", false).right[0].x, false);
+});
+
+test("setEntry and removeEntry leave the config alone for a place that is not there", () => {
+  assert.equal(Cfg.setEntry(TWO_SCRIPTS, "center", 0, "x", 1), TWO_SCRIPTS);
+  assert.equal(Cfg.removeEntry(TWO_SCRIPTS, "left", 2), TWO_SCRIPTS);
+});
+
+test("a removed widget goes back where it was", () => {
+  const without = Cfg.removeEntry(TWO_SCRIPTS, "left", 0);
+  assert.deepEqual(without.left, [{ exec: "b", interval: 5 }]);
+  assert.deepEqual(Cfg.insertEntry(without, "left", 0, { exec: "a" }), TWO_SCRIPTS);
+});
+
+test("insertEntry makes a section the config does not have", () => {
+  assert.deepEqual(Cfg.insertEntry({}, "right", 5, { type: "clock" }), { right: [{ type: "clock" }] });
+  assert.deepEqual(Cfg.insertEntry({}, "middle", 0, { type: "clock" }), {});
+});
+
+test("stepping walks the whole bar and stops at its ends", () => {
+  let data = TWO_SCRIPTS;
+  let at = { section: "left", index: 0 };
+  const seen = [];
+  for (let to; (to = Cfg.stepFrom(data, at.section, at.index, 1)); at = to) {
+    data = Cfg.moveEntry(data, at.section, at.index, to);
+    assert.equal(data[to.section][to.index].exec, "a");
+    seen.push(`${to.section}${to.index}`);
+  }
+  assert.deepEqual(seen, ["left1", "center0", "right0", "right1"]);
+  assert.equal(Cfg.stepFrom(data, "left", 0, -1), null);
+  assert.deepEqual(Cfg.stepFrom(TWO_SCRIPTS, "center", 0, -1), { section: "left", index: 2 });
+});

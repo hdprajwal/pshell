@@ -543,6 +543,37 @@ Singleton {
         _save();
     }
 
+    // The same for the widget at a place on the bar. ConfigPath.js has what
+    // each one does. False if nothing was changed, as when config.json cannot
+    // be written.
+    function setEntry(section, index, key, value) {
+        return _replace(ConfigPath.setEntry(root.data, section, index, key, value));
+    }
+
+    function insertEntry(section, index, entry) {
+        return _replace(ConfigPath.insertEntry(root.data, section, index, entry));
+    }
+
+    function removeEntry(section, index) {
+        return _replace(ConfigPath.removeEntry(root.data, section, index));
+    }
+
+    function moveEntry(section, index, to) {
+        return _replace(ConfigPath.moveEntry(root.data, section, index, to));
+    }
+
+    function stepFrom(section, index, step) {
+        return ConfigPath.stepFrom(root.data, section, index, step);
+    }
+
+    function _replace(next) {
+        if (!root._writable() || next === root.data)
+            return false;
+        root.data = next;
+        _save();
+        return true;
+    }
+
     function hasWidget(widgetId) {
         return ConfigPath.findWidget(root.data, widgetId) !== null;
     }

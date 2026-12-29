@@ -42,7 +42,8 @@ import qs.Widgets.Tray
 import qs.Widgets.Workspaces
 import qs.Commons
 
-Row {
+// One section of the bar: a row on a top or bottom bar, a column on a side one.
+Grid {
     id: root
 
     property var entries: []
@@ -99,8 +100,11 @@ Row {
         }
     }
 
+    rows: vertical ? -1 : 1
+    columns: vertical ? 1 : -1
     spacing: Style.spacing.barGap
-    height: Style.bar.sizeHorizontal
+    width: vertical ? Style.bar.sizeVertical : implicitWidth
+    height: vertical ? implicitHeight : Style.bar.sizeHorizontal
 
     Repeater {
         model: root.entries
@@ -120,7 +124,7 @@ Row {
             }
             readonly property var activeItem: builtinLoader.item || qmlLoader.item
 
-            // An indicator keeps its slot width while concealed so the row
+            // An indicator keeps its slot size while concealed so the row
             // does not jump when it lights up. That leaves a hole in the bar
             // for something that is not there, so the slot collapses instead
             // and reopens when a hover over the section reveals it.
@@ -135,15 +139,23 @@ Row {
                     return false;
                 return !("belongsInBlock" in activeItem) || activeItem.belongsInBlock;
             }
-            implicitWidth: activeItem && slotWanted ? activeItem.implicitWidth : 0
-            implicitHeight: Style.bar.sizeHorizontal
+            // How far the widget runs along the bar. One with nothing to show
+            // gives itself no width whichever way the bar runs, so that closes
+            // the slot on a side bar as well.
+            readonly property real extent: {
+                if (!activeItem || !slotWanted || activeItem.implicitWidth <= 0)
+                    return 0;
+                return root.vertical ? activeItem.implicitHeight : activeItem.implicitWidth;
+            }
+            implicitWidth: root.vertical ? Style.bar.sizeVertical : extent
+            implicitHeight: root.vertical ? extent : Style.bar.sizeHorizontal
             width: implicitWidth
             height: implicitHeight
-            visible: implicitWidth > 0
+            visible: extent > 0
 
             Loader {
                 id: builtinLoader
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.centerIn: parent
                 active: slot.kind !== "qml"
                 sourceComponent: {
                     switch (slot.kind) {
@@ -219,7 +231,7 @@ Row {
             // Omarchy widget drop in without being compiled into pshell.
             Loader {
                 id: qmlLoader
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.centerIn: parent
                 active: slot.kind === "qml"
                 source: slot.kind === "qml" ? WidgetRegistry.get(slot.widgetId).entry : ""
 
