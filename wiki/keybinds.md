@@ -150,6 +150,18 @@ The clipboard panel has its own keys for pasting, pinning and forgetting. See [C
 | Enter | Set the wallpaper and close |
 | Escape | Close without changing anything |
 
+### Settings
+
+| Key | What it does |
+|---|---|
+| 1 to 6 | Open that page. The numbers are in the sidebar. |
+| / | Search the settings. Enter opens the match, Escape clears it. |
+| Up, Down, or k, j | Move between pages, from the sidebar |
+| Right, l or Enter | Move from the sidebar into the page |
+| Tab, Shift+Tab | Move between controls |
+
+In a row of choices, Left and Right move and Enter picks. These keys do nothing special while you are typing in a field.
+
 ### Wallpaper page in settings
 
 | Key | What it does |

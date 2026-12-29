@@ -282,6 +282,9 @@ Singleton {
     // name with the code-1 cut: the sidebar row is a fixed label for a page,
     // and a row that tracked the sky would look like a broken reading.
     readonly property string weather: "partly_cloudy_day"
+    // The sound page, and the settings search box.
+    readonly property string sound: "volume_up"
+    readonly property string search: "search"
 
     // --------------------------------------------------------- lockscreen
     //

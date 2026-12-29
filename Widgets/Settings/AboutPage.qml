@@ -115,70 +115,79 @@ emit memory "$(free -h --si 2>/dev/null | awk \'/^Mem:/{print $3" / "$2}\')"'
         }
     }
 
-    Column {
-        width: parent.width
-        spacing: Style.spacing.xxl
+    function tilde(path) {
+        const home = Quickshell.env("HOME");
+        return home && path.startsWith(home + "/") ? "~" + path.substring(home.length) : path;
+    }
 
-        FormSection {
-            title: "System"
+    SettingSection {
+        title: "pshell"
 
-            Repeater {
-                model: page.fields
-
-                AboutRow {
-                    required property var modelData
-
-                    label: modelData.label
-                    value: page.sys[modelData.key] || ""
-                    // A row for a fact this machine cannot report is not an
-                    // empty row, it is no row. Column leaves invisible
-                    // children out of its layout, so the gap closes itself.
-                    visible: value !== ""
-                }
-            }
+        AboutRow {
+            label: "Config"
+            value: page.tilde(Quickshell.env("HOME") + "/.config/pshell/config.json")
         }
 
-        FormSection {
-            title: "pshell"
+        AboutRow {
+            label: "State"
+            value: page.tilde(Quickshell.env("HOME") + "/.config/pshell/state.json")
+        }
+
+        AboutRow {
+            label: "Theme"
+            value: Config.theme === "wallpaper" ? "wallpaper (matugen)" : "manual"
+        }
+
+        AboutRow {
+            label: "Mode"
+            value: Config.mode
+        }
+
+        AboutRow {
+            label: "Font"
+            value: Style.font.resolvedFamily + "  " + Style.font.baseSize + "px"
+        }
+    }
+
+    SettingSection {
+        title: "System"
+
+        Repeater {
+            model: page.fields
 
             AboutRow {
-                label: "Config"
-                value: Quickshell.env("HOME") + "/.config/pshell/config.json"
-            }
+                required property var modelData
 
-            AboutRow {
-                label: "State"
-                value: Quickshell.env("HOME") + "/.config/pshell/state.json"
-            }
-
-            AboutRow {
-                label: "Theme"
-                value: Config.theme === "wallpaper" ? "wallpaper (matugen)" : "manual"
-            }
-
-            AboutRow {
-                label: "Colour scheme"
-                value: Config.mode
-            }
-
-            AboutRow {
-                label: "Font"
-                value: Style.font.resolvedFamily + "  " + Style.font.baseSize + "px"
+                label: modelData.label
+                value: page.sys[modelData.key] || ""
+                visible: value !== ""
             }
         }
     }
 
-    component AboutRow: Row {
+    component AboutRow: Item {
         id: aboutRow
 
         property string label: ""
         property string value: ""
 
         width: parent ? parent.width : 0
-        spacing: Style.spacing.lg
+        implicitHeight: Style.space(34)
+
+        Rectangle {
+            width: parent.width
+            height: Style.spacing.hairline
+            visible: aboutRow.y > 0
+            color: Util.alpha(Commons.Color.foreground, 0.1)
+        }
 
         Text {
-            width: Style.space(140)
+            id: name
+
+            anchors.left: parent.left
+            anchors.leftMargin: Style.spacing.xxl
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(120)
             text: aboutRow.label
             color: Commons.Color.muted
             font.family: Style.font.family
@@ -186,7 +195,10 @@ emit memory "$(free -h --si 2>/dev/null | awk \'/^Mem:/{print $3" / "$2}\')"'
         }
 
         Text {
-            width: aboutRow.width - Style.space(140) - aboutRow.spacing
+            anchors.left: name.right
+            anchors.right: parent.right
+            anchors.rightMargin: Style.spacing.xxl
+            anchors.verticalCenter: parent.verticalCenter
             text: aboutRow.value
             color: Commons.Color.foreground
             elide: Text.ElideRight

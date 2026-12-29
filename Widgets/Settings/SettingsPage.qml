@@ -5,8 +5,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The shell every settings page sits in: a title, an error banner and a
-// scrolling column. A page declares its sections as children and never thinks
+// The shell every settings page sits in: a title with the page's buttons beside
+// it, an error banner and a scrolling column. A page declares its sections as children and never thinks
 // about the Flickable.
 //
 // The banner's height comes from `error !== ""` and never from the banner
@@ -18,7 +18,6 @@ Item {
     id: page
 
     property string title: ""
-    property string subtitle: ""
     property string error: ""
 
     // False for a page that lays itself out in exactly the space it is given
@@ -46,7 +45,7 @@ Item {
         if (visible)
             return;
         for (let item = Window.activeFocusItem; item; item = item.parent) {
-            if (item instanceof NumberField) {
+            if (item instanceof Stepper) {
                 item.revert();
                 return;
             }
@@ -59,29 +58,121 @@ Item {
     // Column still only lays out the visual half.
     default property alias content: column.data
 
-    Column {
+    // Buttons for the whole page, at the right of its title.
+    property alias actions: actionRow.data
+
+    // The keyboard moving into the page: onto its first control, unless the
+    // page has somewhere better. False if there is nothing to land on.
+    function takeFocus() {
+        const first = _firstControl(column) || _firstControl(actionRow);
+        if (first)
+            first.forceActiveFocus(Qt.TabFocusReason);
+        return first !== null;
+    }
+
+    function _firstControl(item) {
+        if (!item.visible || !item.enabled)
+            return null;
+        if (item.activeFocusOnTab)
+            return item;
+        for (let i = 0; i < item.children.length; i++) {
+            const found = _firstControl(item.children[i]);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    function _findSetting(item, label) {
+        if (!item.visible)
+            return null;
+        if (item.settingLabel === label)
+            return item;
+        for (let i = 0; i < item.children.length; i++) {
+            const found = _findSetting(item.children[i], label);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    // Scrolls to a setting, lights it up for a moment and puts the keyboard on
+    // its control. False if the page has no control there to take it.
+    function reveal(label) {
+        const target = _findSetting(column, label) || _findSetting(actionRow, label);
+        if (!target)
+            return false;
+        if (body.interactive) {
+            const y = target.mapToItem(column, 0, 0).y;
+            const middle = y - (body.height - target.height) / 2;
+            body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, middle));
+        }
+        const at = target.mapToItem(page, 0, 0);
+        found.x = at.x - Style.spacing.md;
+        found.y = at.y - Style.spacing.md;
+        found.width = target.width + 2 * Style.spacing.md;
+        found.height = target.height + 2 * Style.spacing.md;
+        foundFade.restart();
+        const control = _firstControl(target);
+        if (control)
+            control.forceActiveFocus(Qt.TabFocusReason);
+        return control !== null;
+    }
+
+    // Behind the page, whose cards are see-through.
+    Rectangle {
+        id: found
+
+        z: -1
+        opacity: 0
+        radius: Style.cornerRadius
+        color: Style.selectedFill
+
+        SequentialAnimation {
+            id: foundFade
+
+            PropertyAction {
+                target: found
+                property: "opacity"
+                value: 1
+            }
+            PauseAnimation {
+                duration: 700
+            }
+            NumberAnimation {
+                target: found
+                property: "opacity"
+                to: 0
+                duration: 600
+            }
+        }
+    }
+
+    Item {
         id: header
+
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Style.spacing.panelPadding
-        spacing: Style.spacing.xs
+        anchors.leftMargin: Style.spacing.panelPadding
+        anchors.rightMargin: Style.spacing.panelPadding
+        height: Style.space(54)
 
         Text {
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
             text: page.title
             color: Commons.Color.foreground
             font.family: Style.font.family
-            font.pixelSize: Style.font.heading
+            font.pixelSize: Style.font.iconLarge
         }
 
-        Text {
-            width: parent.width
-            visible: page.subtitle !== ""
-            text: page.subtitle
-            color: Commons.Color.muted
-            wrapMode: Text.WordWrap
-            font.family: Style.font.family
-            font.pixelSize: Style.font.bodySmall
+        Row {
+            id: actionRow
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.spacing.md
         }
     }
 
@@ -91,8 +182,7 @@ Item {
     BorderSurface {
         id: banner
         anchors.top: header.bottom
-        anchors.topMargin: page.error !== "" ? Style.spacing.md : 0
-        anchors.left: parent.left
+                anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: Style.spacing.panelPadding
         anchors.rightMargin: Style.spacing.panelPadding
@@ -117,23 +207,25 @@ Item {
     Flickable {
         id: body
         anchors.top: banner.bottom
-        anchors.topMargin: Style.spacing.xxl
+        anchors.topMargin: page.error !== "" ? Style.spacing.xxl : 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.leftMargin: Style.spacing.panelPadding
         anchors.rightMargin: Style.spacing.panelPadding
-        anchors.bottomMargin: Style.spacing.panelPadding
+        // A page that scrolls runs to the window's edge, and has the margin
+        // at the end of its content instead.
+        anchors.bottomMargin: page.scrolls ? 0 : Style.spacing.panelPadding
         contentWidth: width
-        contentHeight: page.scrolls ? column.implicitHeight : height
-        clip: true
+        contentHeight: page.scrolls ? column.implicitHeight + Style.spacing.panelPadding : height
+        clip: page.scrolls
         interactive: page.scrolls && contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
 
         Column {
             id: column
             width: parent.width
-            spacing: Style.spacing.xxl
+            spacing: Style.spacing.huge
         }
     }
 

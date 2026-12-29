@@ -19,11 +19,13 @@ QtObject {
         readonly property string family: "sans-serif"
         readonly property int caption: 10
         readonly property int body: 12
+        readonly property int title: 14
     }
 
     readonly property QtObject spacing: QtObject {
         readonly property int hairline: 1
         readonly property int xxs: 2
+        readonly property int xs: 3
         readonly property int labelGap: 4
         readonly property int popupPadding: 12
         readonly property int inputPaddingY: 4
@@ -39,6 +41,11 @@ QtObject {
         readonly property int searchableDropdownWidth: 240
         readonly property int searchablePopupMinHeight: 160
     }
+
+    readonly property color hoverFill: "#333333"
+    readonly property color selectedFill: "#444444"
+    readonly property color selectionFill: "#444444"
+    readonly property color pressedFill: "#555555"
 
     function space(px) { return px; }
     function normalStateColor(fg, accent) { return fg; }

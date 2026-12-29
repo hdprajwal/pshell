@@ -266,7 +266,7 @@ It stays silent:
 | `sound` | A sound file of your own. One the player cannot read falls back to the default click, with a warning. | the freedesktop volume-change click |
 | `delay` | Milliseconds the level must stay still, from 50 to 2000. Lower plays sooner, but may play in the middle of a slow drag. Above about 650, a held key plays only once. | `180` |
 
-`enabled` and `keys` are also on the settings app's Notifications page.
+`enabled` and `keys` are also on the settings app's Sound page.
 
 It needs a player: `pw-play` (part of pipewire), or `paplay`, or `canberra-gtk-play`. The last one cannot pick an output and always plays on the default. The default sound comes from `sound-theme-freedesktop`. Without a player or a sound, nothing plays and the shell logs one warning.
 
