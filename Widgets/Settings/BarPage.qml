@@ -99,6 +99,9 @@ SettingsPage {
     }
 
     function undo() {
+        // The button keeps the keyboard when it is hidden.
+        if (!undoable)
+            return;
         const back = removed;
         if (!Config.insertEntry(back.section, back.index, back.entry))
             return;
@@ -365,12 +368,13 @@ SettingsPage {
                                 page.setOption(option.modelData, typed);
                         }
 
-                        // Leaving the page drops what was not entered.
+                        // Leaving the page, or closing the window, drops what
+                        // was not entered.
                         Connections {
                             target: page
 
-                            function onVisibleChanged() {
-                                if (!page.visible)
+                            function onOnScreenChanged() {
+                                if (!page.onScreen)
                                     field.follow();
                             }
                         }
