@@ -18,11 +18,13 @@ A few commands have a bare form, so a keybind can stay short.
 | `pshell unlock` | Unlock it again. Works from a TTY. |
 | `pshell preview` | Draw the lockscreen in a window, without locking. |
 | `pshell run [qs options]` | Start the shell, with settings that make it [use less memory](getting-started.md#memory-use). |
+| `pshell restart` | Stop the running shell and start it again. Refuses while the screen is locked. |
+| `pshell self-update` | Update pshell itself, then restart it. See [Updating](getting-started.md#updating). |
 | `pshell ipc <arguments>` | Pass straight through to `qs ipc`. |
 | `pshell launcher` | Open the app launcher. This runs [walker](https://github.com/abenz1267/walker); it is not an IPC call. See [Session](session.md#launcher). |
 | `pshell clipboard` | Open or close the clipboard history. Same as `pshell clipboard toggle`. |
 | `pshell nightlight` | Turn the nightlight on or off. Same as `pshell nightlight toggle`. |
-| `pshell updates` | Print the update status. Same as `pshell updates status`. |
+| `pshell updates` | Print the status of system package updates. Same as `pshell updates status`. |
 | `pshell audio tone` | Print the volume tone status. Same as `pshell audio tone status`. |
 | `pshell help` | Print the usage text. |
 

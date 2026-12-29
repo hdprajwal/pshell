@@ -18,6 +18,9 @@
 # Hyprland config is yours; and switching on NetworkManager on a machine
 # that runs iwd takes the network down. It prints those steps instead.
 #
+# With --update it does neither: it brings the checkout up to date, rebuilds
+# the AI usage helper and restarts the shell. `pshell self-update` runs that.
+#
 # Safe to run again. Anything already installed or already set up is left
 # as it is, and config.json is never overwritten.
 
@@ -35,10 +38,12 @@ Installs the packages pshell uses, then sets it up.
       --no-aur       never use the AUR; report what is missing instead
       --skip-packages  only do the setup
       --skip-setup     only install packages
+      --update         only update pshell: pull, rebuild and restart it
   -h, --help         show this
 
 The checkout is the one this script sits in. Run from anywhere else (piped
-from curl, say), it clones into $PSHELL_DIR, or ~/.config/quickshell/pshell.
+from curl, say), it uses $PSHELL_DIR, then the checkout ~/.local/bin/pshell
+links to, then ~/.config/quickshell/pshell, and clones if there is none.
 EOF
 }
 
@@ -48,6 +53,8 @@ core=0
 aur=1
 packages=1
 setup=1
+update=0
+bin=$HOME/.local/bin
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -57,6 +64,7 @@ while [ $# -gt 0 ]; do
         --no-aur) aur=0 ;;
         --skip-packages) packages=0 ;;
         --skip-setup) setup=0 ;;
+        --update) update=1 packages=0 setup=0 ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'install.sh: unknown option: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
@@ -227,19 +235,25 @@ EOF
 
 # ---------------------------------------------------------------- setup
 
-self=$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")
-here=$(dirname "$self")
-
 find_checkout() {
-    if [ -f "$here/shell.qml" ]; then
-        checkout=$here
-        return
-    fi
+    # Piped into sh, $0 is "sh", which says nothing about where we are.
+    case $0 in
+        *install.sh)
+            checkout=$(dirname "$(readlink -f "$0")")
+            [ ! -f "$checkout/shell.qml" ] || return 0
+            ;;
+    esac
 
-    checkout=${PSHELL_DIR:-$HOME/.config/quickshell/pshell}
+    checkout=${PSHELL_DIR:-}
+    if [ -z "$checkout" ] && [ -L "$bin/pshell" ]; then
+        checkout=$(dirname "$(dirname "$(readlink -f "$bin/pshell")")")
+        [ -f "$checkout/shell.qml" ] || checkout=''
+    fi
+    checkout=${checkout:-$HOME/.config/quickshell/pshell}
     if [ -f "$checkout/shell.qml" ]; then
         return
     fi
+    [ "$update" = 0 ] || die "there is no pshell in $checkout to update"
     if [ -e "$checkout" ]; then
         die "$checkout exists but is not a pshell checkout; move it or set PSHELL_DIR"
     fi
@@ -279,9 +293,38 @@ go_new_enough() {
     [ "$major" -gt 1 ] || { [ "$major" -eq 1 ] && [ "$minor" -ge 24 ]; }
 }
 
+# The one part of pshell that needs compiling. Without it the AI usage
+# widget hides itself, so a missing or old Go is a note, not a failure.
+# Go's cache makes this quick when nothing changed. The commit is left out of
+# the binary, so the same source gives the same file.
+build_helper() {
+    helper=$bin/pshell-agents
+    if ! have go || ! go_new_enough; then
+        note "skipping the AI usage helper: it needs Go 1.24 or newer"
+        return
+    fi
+
+    say "Building the AI usage helper"
+    if [ "$dry" = 1 ]; then
+        note "would run: go build -buildvcs=false -o $helper ./cmd/pshell-agents (in $checkout)"
+        return
+    fi
+    before=$(cksum 2>/dev/null <"$helper") || before=''
+    if ! (cd "$checkout" && go build -buildvcs=false -o "$helper" ./cmd/pshell-agents); then
+        if [ -n "$before" ]; then
+            warn "could not build pshell-agents; keeping the one you have"
+        else
+            warn "could not build pshell-agents; the AI usage widget stays hidden"
+        fi
+    elif [ "$before" = "$(cksum 2>/dev/null <"$helper")" ]; then
+        note "no change to $helper"
+    else
+        note "built $helper"
+    fi
+}
+
 do_setup() {
     find_checkout
-    bin=$HOME/.local/bin
     conf=$HOME/.config/pshell
 
     say "Setting up pshell from $checkout"
@@ -296,20 +339,7 @@ do_setup() {
 
     link "$checkout/bin/pshell" "$bin/pshell"
 
-    # The one part of pshell that needs compiling. Without it the AI usage
-    # widget hides itself, so a missing or old Go is a note, not a failure.
-    if have go && go_new_enough; then
-        say "Building the AI usage helper"
-        if [ "$dry" = 1 ]; then
-            note "would run: go build -o $bin/pshell-agents ./cmd/pshell-agents (in $checkout)"
-        elif (cd "$checkout" && go build -o "$bin/pshell-agents" ./cmd/pshell-agents); then
-            note "built $bin/pshell-agents"
-        else
-            warn "could not build pshell-agents; the AI usage widget stays hidden"
-        fi
-    else
-        note "skipping the AI usage helper: it needs Go 1.24 or newer"
-    fi
+    build_helper
 
     # elephant is a user service. `elephant service enable` writes the unit
     # but does not start it, and walker without it finds nothing.
@@ -374,9 +404,155 @@ next_steps() {
     note "then run: pshell run"
 }
 
+# ---------------------------------------------------------------- update
+
+in_checkout() { git -C "$checkout" "$@"; }
+
+# Everything that can stop an update is checked before any file changes.
+do_update() {
+    find_checkout
+    have git || die "git is needed to update pshell"
+    [ -e "$checkout/.git" ] || die "$checkout is not a git clone, so it cannot be updated"
+
+    say "Updating pshell in $checkout"
+    if [ "$dry" = 1 ]; then
+        note "would pull, rebuild the AI usage helper and restart the shell"
+        return
+    fi
+
+    branch=$(in_checkout symbolic-ref --quiet --short HEAD) || branch='no branch'
+    [ "$branch" = main ] || die "nothing changed: the checkout is on $branch, not main. To switch:
+    git -C $checkout switch main"
+    in_checkout rev-parse --verify --quiet '@{upstream}' >/dev/null \
+        || die "nothing changed: main does not follow a remote. To fix that:
+    git -C $checkout branch --set-upstream-to=origin/main"
+
+    # Prints true or false, and fails when no shell runs from this checkout.
+    locked=$("$checkout/bin/pshell" lock isLocked 2>/dev/null) || locked=stopped
+    [ "$locked" != true ] || die "nothing changed: the screen is locked, and an update restarts the shell"
+
+    in_checkout fetch --quiet || die "nothing changed: could not fetch from the remote"
+    old=$(in_checkout rev-parse HEAD)
+    new=$(in_checkout rev-parse '@{upstream}')
+
+    if in_checkout merge-base --is-ancestor "$new" "$old"; then
+        note "already up to date, at $(in_checkout log -1 --format='%h %s')"
+        mkdir -p "$bin"
+        build_helper
+        return
+    fi
+    in_checkout merge-base --is-ancestor "$old" "$new" \
+        || die "nothing changed: the checkout has commits that are not on the remote. To put them on top of the update:
+    git -C $checkout pull --rebase --autostash"
+
+    check_edits
+    # Not merge --autostash: it drops edits that are only staged. Ctrl-C has to
+    # wait until the edits are back.
+    trap : HUP INT TERM
+    [ -z "$edits" ] || in_checkout reset --quiet --hard
+    status=0
+    out=$(in_checkout merge --ff-only --no-overwrite-ignore "$new" 2>&1) || status=$?
+    put_back_edits
+    trap - HUP INT TERM
+    if [ "$status" != 0 ]; then
+        printf '%s\n' "$out" >&2
+        die "nothing changed: git could not update the checkout"
+    fi
+    note "new commits ($(in_checkout rev-list --count "$old..$new")):"
+    in_checkout --no-pager log --no-decorate --format='      %h %s' "$old..$new"
+    [ -z "$edits" ] || note "kept your local edits"
+
+    mkdir -p "$bin"
+    build_helper
+
+    if [ "$locked" = stopped ]; then
+        note "no shell is running from $checkout, so none was restarted"
+        return
+    fi
+    say "Restarting the shell"
+    "$checkout/bin/pshell" restart || restart_failed
+}
+
+# Tries the update on the local edits without touching a file. The commit
+# that holds them is kept under refs/pshell/local-edits as a backup.
+check_edits() {
+    # Git does not save these two, and would then write over them.
+    if in_checkout ls-files -v | grep -q '^[a-z]'; then
+        die "nothing changed: some files are marked assume-unchanged, which hides edits to them:
+$(in_checkout ls-files -v | sed -n 's/^[a-z] /    /p')
+Undo it with: git -C $checkout update-index --no-assume-unchanged <file>"
+    fi
+    in_checkout -c core.quotePath=false diff --name-only --no-renames --diff-filter=D HEAD \
+        | while IFS= read -r path; do
+            [ ! -d "$checkout/$path" ] || [ -L "$checkout/$path" ] || die "nothing changed: $path is now a directory. Move it, then try again."
+            while path=$(dirname "$path") && [ "$path" != . ]; do
+                [ -d "$checkout/$path" ] && [ ! -L "$checkout/$path" ] || [ ! -e "$checkout/$path" ] \
+                    || die "nothing changed: $path is no longer a directory. Move it, then try again."
+            done
+        done
+
+    edits=$(in_checkout stash create) || die "nothing changed: git could not save your local edits"
+    [ -n "$edits" ] || return 0
+    in_checkout update-ref refs/pshell/local-edits "$edits"
+
+    status=0
+    out=$(in_checkout -c core.quotePath=false merge-tree --write-tree --name-only --no-messages \
+        --merge-base="$old" "$edits" "$new" 2>&1) || status=$?
+    case $status in
+        0) ;;
+        1) die "nothing changed: the update and your local edits change the same lines in:
+$(printf '%s\n' "$out" | sed '1d; s/^/    /')
+Commit or undo those edits, then try again." ;;
+        *) die "nothing changed: git could not check your local edits against the update:
+$out" ;;
+    esac
+}
+
+# Staged edits stay staged, unless the update changed the lines around them.
+# Then the edits also go in the stash, since the staged version is only there.
+put_back_edits() {
+    [ -n "$edits" ] || return 0
+    ! in_checkout stash apply --quiet --index "$edits" >/dev/null 2>&1 || return 0
+    in_checkout stash store -m "pshell update" "$edits"
+    if in_checkout stash apply --quiet "$edits" >/dev/null 2>&1; then
+        warn "your staged edits are no longer staged. A copy from before is in: git -C $checkout stash list"
+    else
+        warn "could not put your local edits back. They are safe in: git -C $checkout stash list"
+    fi
+}
+
+restart_failed() {
+    # It can also fail with the shell still up, such as when it just locked.
+    case $("$checkout/bin/pshell" lock isLocked 2>/dev/null) in
+        true|false) die "pshell is updated, but the shell was not restarted. Run: pshell restart" ;;
+    esac
+
+    say "The new version did not start, going back to the old one"
+    # The old version may have no restart command, so the new one's is used.
+    script=$(mktemp)
+    in_checkout show "$new:bin/pshell" >"$script"
+    trap : HUP INT TERM
+    in_checkout reset --quiet --hard "$old"
+    put_back_edits
+    build_helper
+    if PSHELL_DIR=$checkout sh "$script" restart; then
+        rm -f "$script"
+        die "the update was undone, because the new version did not start"
+    fi
+    rm -f "$script"
+    die "the update was undone, but the old version did not start either. Run: pshell run"
+}
+
 # ---------------------------------------------------------------- main
 
-[ "$dry" = 0 ] || say "Dry run: nothing will be changed"
-[ "$packages" = 0 ] || install_packages
-[ "$setup" = 0 ] || do_setup
-say "Done"
+# Called on the last line, so sh has read the whole script before anything
+# runs. An update replaces this file, and a download can stop halfway.
+main() {
+    [ "$dry" = 0 ] || say "Dry run: nothing will be changed"
+    [ "$packages" = 0 ] || install_packages
+    [ "$setup" = 0 ] || do_setup
+    [ "$update" = 0 ] || do_update
+    say "Done"
+}
+
+main
