@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, copyFileSync, chmodSync, lstatSync, readlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, copyFileSync, chmodSync, lstatSync, readlinkSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -294,8 +294,12 @@ test("piped into sh, questions are answered from the terminal", { skip: !existsS
 });
 
 // Runs setup with a Hyprland config and a terminal, typing `answer`.
-function autostart(files, answer) {
+function autostart(files, answer, dir) {
     const box = sandbox();
+    if (dir) {
+        renameSync(box.checkout, join(box.root, dir));
+        box.checkout = join(box.root, dir);
+    }
     const hypr = join(box.home, ".config", "hypr");
     mkdirSync(hypr, { recursive: true });
     for (const [name, content] of Object.entries(files))
@@ -320,6 +324,12 @@ test("yes adds the autostart line to the end of hyprland.conf", needsScript, () 
     // The next run finds it.
     const r = run(box, ["--skip-packages"]);
     assert.match(r.stdout, /already starts pshell/);
+});
+
+test("a checkout path with a space is quoted, and found on the next run", needsScript, () => {
+    const { box, after } = autostart({ "hyprland.conf": "" }, "y", "my checkout");
+    assert.ok(after["hyprland.conf"].includes(`exec-once = '${box.checkout}/bin/pshell' run\n`));
+    assert.match(run(box, ["--skip-packages"]).stdout, /already starts pshell/);
 });
 
 test("with a hyprland.lua, the line goes there and not in hyprland.conf", needsScript, () => {

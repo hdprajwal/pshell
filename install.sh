@@ -364,8 +364,11 @@ do_setup() {
 # Offers to add the line that starts pshell with Hyprland, and prints it when
 # there is nobody to ask, no config to add it to, or the answer is not yes.
 autostart() {
-    conf_line="exec-once = $checkout/bin/pshell run"
-    lua_line="hl.on(\"hyprland.start\", function() hl.exec_cmd(\"$checkout/bin/pshell run\") end)"
+    # Hyprland hands the command to sh, which needs quotes around a space.
+    exe=$checkout/bin/pshell
+    case $exe in *[!A-Za-z0-9_./-]*) exe="'$exe'" ;; esac
+    conf_line="exec-once = $exe run"
+    lua_line="hl.on(\"hyprland.start\", function() hl.exec_cmd(\"$exe run\") end)"
 
     # Hyprland reads hyprland.lua instead of hyprland.conf when it is there.
     file=''
@@ -418,7 +421,7 @@ next_steps() {
     # pshell command's own `run`. A bare mention of pshell does not, since
     # hypridle.conf names it for the lock command.
     hypr=$HOME/.config/hypr
-    if grep -rqsF --exclude-dir=.git -e "pshell run" "$hypr" 2>/dev/null; then
+    if grep -rqsF --exclude-dir=.git -e "pshell run" -e "pshell' run" "$hypr" 2>/dev/null; then
         note "your Hyprland config already starts pshell"
     elif grep -rqsF --exclude-dir=.git -e "qs -p $checkout" -e "quickshell/pshell" "$hypr" 2>/dev/null; then
         note "your Hyprland config already starts pshell. If it uses \`qs -p\`, this uses less memory:"
