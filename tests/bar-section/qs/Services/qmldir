@@ -1,0 +1,5 @@
+module qs.Services
+singleton Audio 1.0 Audio.qml
+singleton Config 1.0 Config.qml
+singleton Icons 1.0 Icons.qml
+singleton WidgetRegistry 1.0 WidgetRegistry.qml

@@ -129,11 +129,11 @@ Grid {
             // for something that is not there, so the slot collapses instead
             // and reopens when a hover over the section reveals it.
             //
-            // Both flags are state, never visibility: `visible` on a child is
-            // inherited from this slot, and this slot hides on zero width, so
-            // reading it here would feed straight back into itself.
+            // A widget that hides itself closes its slot too. `visible` on a
+            // child is inherited, so this slot must never set its own, or a
+            // closed slot could not reopen.
             readonly property bool slotWanted: {
-                if (!activeItem)
+                if (!activeItem || !activeItem.visible)
                     return false;
                 if ("concealed" in activeItem && activeItem.concealed)
                     return false;
@@ -151,7 +151,9 @@ Grid {
             implicitHeight: root.vertical ? extent : Style.bar.sizeHorizontal
             width: implicitWidth
             height: implicitHeight
-            visible: extent > 0
+            // The Grid skips a slot with no size, so it leaves no gap behind.
+            opacity: extent > 0 ? 1 : 0
+            enabled: extent > 0
 
             Loader {
                 id: builtinLoader

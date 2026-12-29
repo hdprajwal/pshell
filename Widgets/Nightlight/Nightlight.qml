@@ -28,8 +28,7 @@ BarIndicator {
     iconName: Glyphs.nightMode
     iconColor: Services.Nightlight.active ? Commons.Color.accent : Commons.Color.foreground
 
-    // State, never visibility: Section sizes the slot from this, and a
-    // binding to `visible` would feed back into itself.
+    // Section sizes the slot from this, and opens it again on a hover.
     concealed: !Services.Nightlight.available || (!effectiveActive && !inactiveRevealed)
     interactive: Services.Nightlight.available && belongsInBlock && (effectiveActive || indicatorBlock === "inactive" || inactiveRevealed)
 
