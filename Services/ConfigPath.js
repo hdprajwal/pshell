@@ -146,7 +146,7 @@ function withSection(data, section, list) {
     return root;
 }
 
-// An empty value takes the key out, which gives the widget its default back.
+// undefined takes the key out, which gives the widget its default back.
 function setEntry(data, section, index, key, value) {
     var list = sectionList(data, section).slice();
     if (index < 0 || index >= list.length)
@@ -154,7 +154,7 @@ function setEntry(data, section, index, key, value) {
     var entry = {};
     for (var k in list[index])
         entry[k] = list[index][k];
-    if (value === undefined || value === null || value === "")
+    if (value === undefined)
         delete entry[key];
     else
         entry[key] = value;

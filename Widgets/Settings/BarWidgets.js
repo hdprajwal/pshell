@@ -17,6 +17,12 @@ function number(key, label, value, from, to) {
     return { kind: "number", key: key, label: label, value: value, from: from, to: to };
 }
 
+// A size the widget gives to Style.space() when it is not set, so its default
+// grows with the font.
+function scaled(key, label, value, from, to) {
+    return { kind: "number", key: key, label: label, value: value, from: from, to: to, scaled: true };
+}
+
 function text(key, label, value, hint) {
     return { kind: "text", key: key, label: label, value: value, hint: hint || value };
 }
@@ -65,11 +71,11 @@ var BUILTINS = {
         toggle("hideWhenIdle", "Hide until something is used", false),
         number("warnThreshold", "Red from, percent", 85, 1, 100),
         number("refreshIntervalSec", "Refresh, seconds", 900, 60, 86400),
-        number("width", "Panel width", 360, 200, 1000)
+        scaled("width", "Panel width", 360, 200, 1000)
     ] },
     weather: { name: "Weather", icon: "partly_cloudy_day", options: [
         toggle("showLabel", "Show the condition", false),
-        number("panelWidth", "Panel width", 300, 200, 1000)
+        scaled("panelWidth", "Panel width", 300, 200, 1000)
     ] },
     tailscale: { name: "Tailscale", icon: "hub", options: [
         toggle("showName", "Show this machine", false),
@@ -92,8 +98,8 @@ var BUILTINS = {
     controlCenter: { name: "Control centre", icon: "tune", options: [
         text("name", "Name", "", "your user name"),
         text("avatar", "Picture", "", "path to an image"),
-        text("audioSettings", "Audio settings runs", "", "pavucontrol"),
-        number("width", "Panel width", 380, 200, 1000)
+        text("audioSettings", "Audio settings runs", "", "a command"),
+        scaled("width", "Panel width", 380, 200, 1000)
     ] },
     systemMonitor: { name: "System monitor", icon: "monitoring", options: [
         metric("cpu", "CPU"),
@@ -102,7 +108,7 @@ var BUILTINS = {
         metric("disk", "Disk"),
         metric("net", "Network speed"),
         text("diskPath", "Disk to measure", "/"),
-        number("panelWidth", "Panel width", 300, 200, 1000)
+        scaled("panelWidth", "Panel width", 300, 200, 1000)
     ] },
     network: { name: "Network", icon: "wifi", options: [
         toggle("showName", "Show the Wi-Fi name", false),
@@ -116,11 +122,11 @@ var BUILTINS = {
         number("panelWidth", "Panel width", 400, 200, 1000)
     ] },
     power: { name: "Power", icon: "power_settings_new", options: [
-        number("panelWidth", "Panel width", 220, 150, 1000)
+        scaled("panelWidth", "Panel width", 220, 150, 1000)
     ] },
     keybinds: { name: "Keybinds", icon: "keyboard_command_key", options: [
-        number("panelWidth", "Panel width", 520, 200, 2000),
-        number("listHeight", "List height", 420, 100, 2000)
+        scaled("panelWidth", "Panel width", 520, 200, 2000),
+        scaled("listHeight", "List height", 420, 100, 2000)
     ] },
     settings: { name: "Settings", icon: "settings" }
 };
@@ -221,6 +227,19 @@ function members(value, option) {
         return names.indexOf(m) >= 0;
     });
     return picked.length > 0 ? picked : option.value;
+}
+
+// What goes in the file for a value from the page. Empty is the default, so the
+// key goes, except for a script's command: an entry without one is not a script.
+function saved(option, value) {
+    return value === "" && option.key !== "exec" ? undefined : value;
+}
+
+// A choice's options, with one for a value set by hand that is not among them.
+function choices(option, current) {
+    if (option.options.some(function (o) { return o.value === current; }))
+        return option.options;
+    return option.options.concat([{ value: current, label: current }]);
 }
 
 // The list with the option's item switched. The last one stays: an empty list

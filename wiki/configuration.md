@@ -160,7 +160,7 @@ The settings app's Bar page sets most of the keys above without opening the file
 It also shows each section of the bar as a row of icons:
 
 - Hover an icon for its name.
-- Click it for its settings, two arrows that move it along the bar and into the next section, and a bin that takes it off. You can undo a removal until you do something else on the page or leave it.
+- Click it for its settings, two arrows that move it along the bar and into the next section, and a bin that takes it off. You can undo a removal until you choose or add another widget, or leave the page.
 - The `+` at the end of a row adds a widget: a built-in one, a [script](script-widgets.md), or one from `~/.config/pshell/widgets/`.
 
 It has the common settings of each built-in widget, not all of them, and none of the settings of a QML widget. Those stay as they are in the file. If `margin` has a number for each side, changing it on the page sets all four.

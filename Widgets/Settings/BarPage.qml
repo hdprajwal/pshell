@@ -42,8 +42,10 @@ SettingsPage {
     readonly property string kind: entry !== null ? chosen.kind : ""
     readonly property var options: BarWidgets.options(kind)
 
-    // The last widget taken off, until something else is done.
+    // The last widget taken off. `rest` is what it left in its section, and
+    // once that is not what is there, putting it back could make two of it.
     property var removed: null
+    readonly property bool undoable: removed !== null && JSON.stringify(entriesOf(removed.section)) === removed.rest
 
     function choose(section, index) {
         removed = null;
@@ -61,24 +63,23 @@ SettingsPage {
             choose(section, index);
     }
 
-    function setOption(key, value) {
+    function setOption(option, value) {
         if (entry !== null)
-            Config.setEntry(chosen.section, chosen.index, key, value);
+            Config.setEntry(chosen.section, chosen.index, option.key, BarWidgets.saved(option, value));
     }
 
     function add(section, entry) {
         const index = entriesOf(section).length;
-        Config.insertEntry(section, index, entry);
+        if (!Config.insertEntry(section, index, entry))
+            return;
         choose(section, index);
         strips.itemAt(sections.indexOf(section)).strip.focusItem(index);
     }
 
     function move(step) {
         const to = Config.stepFrom(chosen.section, chosen.index, step);
-        if (to === null)
-            return;
-        Config.moveEntry(chosen.section, chosen.index, to);
-        choose(to.section, to.index);
+        if (to !== null && Config.moveEntry(chosen.section, chosen.index, to))
+            choose(to.section, to.index);
     }
 
     function remove() {
@@ -86,22 +87,26 @@ SettingsPage {
             section: chosen.section,
             index: chosen.index,
             entry: entry,
-            name: about.name
+            name: about.name,
+            rest: ""
         };
+        if (!Config.removeEntry(gone.section, gone.index))
+            return;
+        gone.rest = JSON.stringify(entriesOf(gone.section));
         chosen = null;
-        Config.removeEntry(gone.section, gone.index);
         removed = gone;
         undoButton.forceActiveFocus(Qt.TabFocusReason);
     }
 
     function undo() {
         const back = removed;
-        Config.insertEntry(back.section, back.index, back.entry);
+        if (!Config.insertEntry(back.section, back.index, back.entry))
+            return;
         choose(back.section, back.index);
         strips.itemAt(sections.indexOf(back.section)).strip.focusItem(back.index);
     }
 
-    onVisibleChanged: if (!visible)
+    onOnScreenChanged: if (!onScreen)
         removed = null
 
     // ------------------------------------------------------------- the page
@@ -188,7 +193,7 @@ SettingsPage {
     }
 
     SettingSection {
-        visible: page.removed !== null
+        visible: page.undoable
 
         SettingRow {
             label: page.removed !== null ? page.removed.name + " removed" : ""
@@ -273,7 +278,11 @@ SettingsPage {
                 id: option
 
                 required property var modelData
-                readonly property var current: BarWidgets.valueOf(page.entry, modelData)
+                readonly property var current: {
+                    const value = BarWidgets.valueOf(page.entry, modelData);
+                    const unset = page.entry === null || !page.entry[modelData.key];
+                    return modelData.scaled && unset ? Style.space(value) : value;
+                }
 
                 label: modelData.label
 
@@ -292,7 +301,7 @@ SettingsPage {
 
                     SettingSwitch {
                         checked: option.current === true
-                        onToggled: page.setOption(option.modelData.key, !checked)
+                        onToggled: page.setOption(option.modelData, !checked)
                     }
                 }
 
@@ -301,7 +310,7 @@ SettingsPage {
 
                     SettingSwitch {
                         checked: option.current.indexOf(option.modelData.item) >= 0
-                        onToggled: page.setOption(option.modelData.key, BarWidgets.toggled(page.entry, option.modelData))
+                        onToggled: page.setOption(option.modelData, BarWidgets.toggled(page.entry, option.modelData))
                     }
                 }
 
@@ -312,7 +321,7 @@ SettingsPage {
                         from: option.modelData.from
                         to: option.modelData.to
                         value: option.current
-                        onModified: v => page.setOption(option.modelData.key, v)
+                        onModified: v => page.setOption(option.modelData, v)
                     }
                 }
 
@@ -320,9 +329,9 @@ SettingsPage {
                     id: choiceControl
 
                     Segmented {
-                        options: option.modelData.options
+                        options: BarWidgets.choices(option.modelData, option.current)
                         value: option.current
-                        onChanged: v => page.setOption(option.modelData.key, v)
+                        onChanged: v => page.setOption(option.modelData, v)
                     }
                 }
 
@@ -344,10 +353,16 @@ SettingsPage {
                         height: Style.spacing.controlHeight
                         text: saved
                         placeholderText: option.modelData.hint
+                        // Going to another window also counts as finishing.
+                        // It is not: a script's command runs once saved, and
+                        // half of one could do anything. What was typed waits.
                         onEditingFinished: {
-                            if (text !== saved)
-                                page.setOption(option.modelData.key, text.trim() === "" ? "" : text);
+                            if (!Window.active)
+                                return;
+                            const typed = text.trim() === "" ? "" : text;
                             follow();
+                            if (typed !== saved)
+                                page.setOption(option.modelData, typed);
                         }
 
                         // Leaving the page drops what was not entered.

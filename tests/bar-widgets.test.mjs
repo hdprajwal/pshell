@@ -71,3 +71,26 @@ test("system monitor readings switch one at a time, and the last one stays", () 
     assert.deepEqual(plain(Bar.toggled({ metrics: ["cpu"] }, cpu)), ["cpu"]);
     assert.deepEqual(plain(Bar.toggled({ metrics: ["cpu"] }, ram)), ["cpu", "ram"]);
 });
+
+test("an emptied setting is left out of the file, but a script keeps its command key", () => {
+    assert.equal(Bar.saved(option("clock", "format"), ""), undefined);
+    assert.equal(Bar.saved(option("clock", "format"), "HH"), "HH");
+    assert.equal(Bar.saved(option("battery", "showPercent"), false), false);
+    assert.equal(Bar.saved(option("script", "exec"), ""), "");
+    assert.equal(Bar.kindOf({ exec: "" }, {}), "script");
+});
+
+test("a value set by hand is one of the choices", () => {
+    const source = option("aiUsage", "barSource");
+    assert.equal(Bar.choices(source, "all").length, 2);
+    assert.deepEqual(plain(Bar.choices(source, "claude")).at(-1), { value: "claude", label: "claude" });
+});
+
+test("a default that grows with the font is marked where the widget scales it", () => {
+    const files = { aiUsage: "AiUsage", weather: "Weather", controlCenter: "ControlCenter", systemMonitor: "SystemMonitor", power: "PowerMenu", keybinds: "Keybinds", battery: "Battery", notifications: "Notifications" };
+    for (const [kind, name] of Object.entries(files)) {
+        const source = read(`Widgets/${name}/${name}.qml`);
+        for (const o of Bar.options(kind).filter(o => /width|height/i.test(o.key)))
+            assert.equal(!!o.scaled, source.includes(`cfg.${o.key} || Style.space(${o.value})`), `${kind}.${o.key}`);
+    }
+});

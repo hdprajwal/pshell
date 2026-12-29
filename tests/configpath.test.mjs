@@ -116,8 +116,9 @@ test("setEntry changes the widget at that place and no other", () => {
   assert.equal(next.size, 30);
 });
 
-test("setEntry takes the key out for an empty value but keeps false and 0", () => {
-  assert.deepEqual(Cfg.setEntry(TWO_SCRIPTS, "left", 1, "interval", "").left[1], { exec: "b" });
+test("setEntry takes the key out for undefined but keeps false, 0 and empty", () => {
+  assert.deepEqual(Cfg.setEntry(TWO_SCRIPTS, "left", 1, "interval", undefined).left[1], { exec: "b" });
+  assert.equal(Cfg.setEntry(TWO_SCRIPTS, "left", 1, "exec", "").left[1].exec, "");
   assert.equal(Cfg.setEntry(TWO_SCRIPTS, "left", 1, "interval", 0).left[1].interval, 0);
   assert.equal(Cfg.setEntry(TWO_SCRIPTS, "right", 0, "x", false).right[0].x, false);
 });
