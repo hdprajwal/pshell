@@ -10,11 +10,8 @@ import qs.Ui
 // would route around that validation and leave the page free to store a value
 // matugen rejects on every refresh.
 //
-// Laid out after DankMaterialShell's theme tab (MIT): a section that opens
-// on the theme in use with the source as a centred choice under it, mode as
-// a centred choice of its own, and the palette spread across a row. Only the
-// arrangement came over; it is drawn in the same kit as every other page,
-// and every control here is one pshell already had.
+// The preview is drawn in the live palette, so it needs no logic of its own:
+// it restyles when the shell does.
 SettingsPage {
     id: page
 
@@ -32,48 +29,72 @@ SettingsPage {
         }));
     }
 
-    FormSection {
-        title: "Theme"
-        icon: Glyphs.palette
-        help: page.wallpaperTheme ? "Scheme and Prefer set how matugen picks colours from the wallpaper." : "Scheme and Prefer only apply to colours from the wallpaper."
+    function inkOn(hex) {
+        const c = Qt.color(hex);
+        return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b > 0.55 ? "#111111" : "#eeeeee";
+    }
 
-        // Which theme is up, said before anything asks you to change it --
-        // DMS opens its theme card the same way. Left-aligned with the
-        // buttons and rows under it, as everything else in the window is.
-        Column {
-            width: parent.width
-            topPadding: Style.spacing.sm
-            bottomPadding: Style.spacing.md
-            spacing: Style.spacing.xs
+    PageLead {
+        id: lead
 
-            Text {
-                text: "Current theme: " + (page.wallpaperTheme ? "Wallpaper" : "Manual")
-                color: Commons.Color.foreground
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-                font.bold: true
+        // A window on the desktop, with one line in each colour.
+        scene: Rectangle {
+            x: Math.round(parent.width * 0.09)
+            y: lead.sceneTop + Math.round((parent.height - lead.sceneTop - lead.sceneBottom - height) / 2)
+            width: Math.round(parent.width * 0.52)
+            height: Math.round(parent.height * 0.62)
+            radius: Style.cornerRadius > 0 ? Style.space(2) : 0
+            color: Commons.Color.background
+            border.width: 1
+            border.color: Commons.Color.accent
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: Style.space(9)
+                spacing: Style.space(6)
+
+                Repeater {
+                    model: [
+                        {
+                            color: Commons.Color.accent,
+                            share: 0.45
+                        },
+                        {
+                            color: Commons.Color.foreground,
+                            share: 0.9
+                        },
+                        {
+                            color: Commons.Color.foreground,
+                            share: 0.75
+                        },
+                        {
+                            color: Commons.Color.muted,
+                            share: 0.82
+                        },
+                        {
+                            color: Commons.Color.urgent,
+                            share: 0.3
+                        }
+                    ]
+
+                    Rectangle {
+                        required property var modelData
+
+                        width: Math.round(parent.width * modelData.share)
+                        height: Style.space(4)
+                        color: modelData.color
+                    }
+                }
             }
+        }
 
-            Text {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: page.wallpaperTheme ? "Matugen restyles the shell, terminal and GTK apps from the wallpaper." : "The colours in config.json."
-                color: Commons.Color.muted
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-            }
+        // Two states of one key, so a choice of two instead of a switch: a
+        // switch says "on or off", and the config file's colours are not the
+        // wallpaper switched off -- they are a palette of their own.
+        LeadField {
+            label: "Colours from"
 
-            Item {
-                width: 1
-                height: Style.spacing.md
-            }
-
-            // Two states of one key, so a choice of two instead of a switch:
-            // a switch says "on or off", and manual is not wallpaper switched
-            // off -- it is a palette of its own. The value written is the one
-            // the switch wrote, and only when it differs, so picking the
-            // current source writes nothing.
-            ButtonGroup {
+            Segmented {
                 options: [
                     {
                         value: "wallpaper",
@@ -81,78 +102,23 @@ SettingsPage {
                     },
                     {
                         value: "manual",
-                        label: "Manual"
+                        label: "config.json"
                     }
                 ]
                 value: page.wallpaperTheme ? "wallpaper" : "manual"
-                onChanged: v => {
-                    if (v !== value)
-                        Config.set("theme", v);
-                }
+                onChanged: v => Config.set("theme", v)
             }
         }
 
-        // Visibly inert on manual, not hidden: a control that vanishes reads
-        // as a missing feature, and one that looks live but does nothing is
-        // worse than either. enabled stops the input; the opacity says so.
-        Column {
-            width: parent.width
-            enabled: page.wallpaperTheme
-            opacity: page.wallpaperTheme ? 1 : 0.4
-
-            FormRow {
-                label: "Scheme"
-
-                // Picking an option assigns to `value`, which ends its binding,
-                // and the page is not rebuilt to restore it. Bound again, the
-                // row keeps following `pshell theme setScheme`.
-                Dropdown {
-                    showLabel: false
-                    options: page.schemeOptions()
-                    value: Config.matugenScheme
-                    onChanged: v => {
-                        Theme.setScheme(v);
-                        value = Qt.binding(() => Config.matugenScheme);
-                    }
-                }
-            }
-
-            FormRow {
-                label: "Prefer"
-
-                Dropdown {
-                    showLabel: false
-                    options: Theme.prefers
-                    value: Config.matugenPrefer
-                    onChanged: v => {
-                        Theme.setPrefer(v);
-                        value = Qt.binding(() => Config.matugenPrefer);
-                    }
-                }
-            }
-        }
-    }
-
-    FormSection {
-        title: "Mode"
-        icon: Glyphs.contrast
         // Live even on manual colours: mode is not matugen's alone -- the AI
-        // usage widget picks its provider marks by it, and the About page
-        // reports it.
-        help: "Follow desktop tracks the GTK colour scheme and the Dark Mode tile."
+        // usage widget picks its provider marks by it.
+        //
+        // config.json says what is pinned, not Config.mode, which has already
+        // resolved "follow the desktop" to light or dark.
+        LeadField {
+            label: "Mode"
 
-        Item {
-            width: parent.width
-            height: modeGroup.height
-
-            ButtonGroup {
-                id: modeGroup
-
-                // Not Config.mode: that property resolves the fallback, so it
-                // never says "auto". Whether the key is pinned is only visible
-                // in the raw data.
-                readonly property string pinned: Config.data.mode === "light" || Config.data.mode === "dark" ? Config.data.mode : "auto"
-
+            Segmented {
                 options: [
                     {
                         value: "light",
@@ -164,37 +130,69 @@ SettingsPage {
                     },
                     {
                         value: "auto",
-                        label: "Follow desktop"
+                        label: "Desktop"
                     }
                 ]
-                value: pinned
+                value: Config.data.mode === "light" || Config.data.mode === "dark" ? Config.data.mode : "auto"
                 onChanged: v => Theme.setMode(v)
             }
         }
     }
 
-    FormSection {
-        title: "Current palette"
-        icon: Glyphs.swatches
+    // Faded on manual colours, not hidden: a control that vanishes reads as a
+    // missing feature, and one that looks live but does nothing is worse than
+    // either.
+    SettingSection {
+        title: "From the wallpaper"
 
-        // The swatches read Config's resolved colours, which already update
-        // when matugen re-runs -- changing the scheme repaints this row with
-        // no machinery of its own. That feedback loop is the whole point of
-        // the page: the palette is seen, not guessed.
-        //
-        // Spread across the row in equal columns, the way DMS spreads its
-        // swatches, rather than packed at the left edge.
-        Row {
-            id: swatches
+        SettingRow {
+            label: "Scheme"
+            enabled: page.wallpaperTheme
 
-            readonly property int count: 5
-            readonly property real tileWidth: (width - spacing * (count - 1)) / count
+            // Picking an option assigns to `value`, which ends its binding,
+            // and the page is not rebuilt to restore it. Bound again, the row
+            // keeps following `pshell theme setScheme`.
+            Dropdown {
+                width: Style.space(190)
+                showLabel: false
+                options: page.schemeOptions()
+                value: Config.matugenScheme
+                onChanged: v => {
+                    Theme.setScheme(v);
+                    value = Qt.binding(() => Config.matugenScheme);
+                }
+            }
+        }
 
+        SettingRow {
+            label: "Prefer"
+            help: "Which colour matugen picks when the wallpaper has several."
+            enabled: page.wallpaperTheme
+
+            Dropdown {
+                width: Style.space(190)
+                showLabel: false
+                options: Theme.prefers
+                value: Config.matugenPrefer
+                onChanged: v => {
+                    Theme.setPrefer(v);
+                    value = Qt.binding(() => Config.matugenPrefer);
+                }
+            }
+        }
+    }
+
+    SettingSection {
+        title: "Palette"
+
+        Item {
             width: parent.width
-            spacing: Style.spacing.lg
+            height: strip.height
 
-            Repeater {
-                model: [
+            Row {
+                id: strip
+
+                readonly property var colours: [
                     {
                         name: "background",
                         value: Config.bg
@@ -217,41 +215,56 @@ SettingsPage {
                     }
                 ]
 
-                Column {
-                    id: swatch
+                width: parent.width
 
-                    required property var modelData
+                Repeater {
+                    model: strip.colours
 
-                    width: swatches.tileWidth
-                    spacing: Style.spacing.xs
+                    Rectangle {
+                        id: swatch
 
-                    BorderSurface {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: Style.space(40)
-                        height: Style.space(40)
-                        radius: Style.cornerRadius
-                        color: swatch.modelData.value
-                        // A hairline in the foreground, or the background
-                        // swatch disappears into the page it sits on.
-                        borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.25), 1)
-                    }
+                        required property var modelData
+                        required property int index
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: swatch.modelData.name
-                        color: Commons.Color.muted
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.caption
-                    }
+                        readonly property bool last: index === strip.colours.length - 1
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: swatch.modelData.value
-                        color: Commons.Color.foreground
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.caption
+                        width: Math.floor(strip.width / strip.colours.length) + (last ? strip.width % strip.colours.length : 0)
+                        height: Style.space(58)
+                        color: modelData.value
+                        topLeftRadius: index === 0 ? Style.cornerRadius : 0
+                        bottomLeftRadius: topLeftRadius
+                        topRightRadius: last ? Style.cornerRadius : 0
+                        bottomRightRadius: topRightRadius
+
+                        Column {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.margins: Style.spacing.lg
+
+                            Repeater {
+                                model: [swatch.modelData.name, swatch.modelData.value]
+
+                                Text {
+                                    required property string modelData
+
+                                    text: modelData
+                                    color: page.inkOn(swatch.modelData.value)
+                                    font.family: Style.font.family
+                                    font.pixelSize: Style.font.bodySmall
+                                }
+                            }
+                        }
                     }
                 }
+            }
+
+            // The background's own swatch would melt into the page without it.
+            Rectangle {
+                anchors.fill: parent
+                color: "transparent"
+                radius: Style.cornerRadius
+                border.width: 1
+                border.color: Util.alpha(Commons.Color.foreground, 0.1)
             }
         }
     }

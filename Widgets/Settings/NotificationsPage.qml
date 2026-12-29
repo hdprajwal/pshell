@@ -84,70 +84,63 @@ SettingsPage {
         Config.set("notifications.muted", list);
     }
 
-    FormSection {
-        title: "Toasts"
-        // Zero is the default for critical: a critical notification that quietly
-        // vanishes defeats the urgency.
-        help: "Seconds on screen per urgency; 0 stays until dismissed."
+    // Where ToastStack puts them: "auto" is the edge the bar is not on.
+    readonly property bool toastsAtTop: {
+        const p = Config.notifications.position;
+        return p === "auto" ? Config.position === "bottom" : p === "top";
+    }
 
-        Row {
-            spacing: Style.spacing.xl
+    PageLead {
+        id: lead
 
-            NumberField {
-                label: "Low"
-                from: 0
-                to: 3600
-                value: Math.round(Config.notifications.timeoutLow)
-                onModified: v => page.setTimeout("low", v)
-            }
+        scene: Column {
+            id: toasts
 
-            NumberField {
-                label: "Normal"
-                from: 0
-                to: 3600
-                value: Math.round(Config.notifications.timeoutNormal)
-                onModified: v => page.setTimeout("normal", v)
-            }
+            readonly property int gap: Style.space(3)
+            readonly property int toastHeight: Style.space(17)
+            readonly property int room: parent.height - lead.sceneTop - lead.sceneBottom - 2 * Style.space(5)
 
-            NumberField {
-                label: "Critical"
-                from: 0
-                to: 3600
-                value: Math.round(Config.notifications.timeoutCritical)
-                onModified: v => page.setTimeout("critical", v)
-            }
-        }
+            anchors.right: parent.right
+            anchors.rightMargin: Style.space(5)
+            y: page.toastsAtTop ? lead.sceneTop + Style.space(5) : parent.height - height - lead.sceneBottom - Style.space(5)
+            width: Math.round(parent.width * 0.31)
+            spacing: gap
 
-        // Spaced off the timeouts by hand: the card's column has no spacing
-        // of its own, and these rows would otherwise sit on the fields'
-        // bottom edge.
-        Item {
-            width: 1
-            height: Style.spacing.md
-        }
+            Repeater {
+                model: Math.max(0, Math.min(Config.notifications.maxVisible, Math.floor((toasts.room + toasts.gap) / (toasts.toastHeight + toasts.gap))))
 
-        // More than this waits behind a "+N more" row, which says so itself.
-        FormRow {
-            label: "Visible at once"
+                Rectangle {
+                    width: toasts.width
+                    height: toasts.toastHeight
+                    radius: Style.cornerRadius > 0 ? Style.space(2) : 0
+                    color: Commons.Color.notifications.background
+                    border.width: 1
+                    border.color: Commons.Color.notifications.border
 
-            NumberField {
-                from: 1
-                to: 20
-                value: Config.notifications.maxVisible
-                onModified: v => Config.set("notifications.maxVisible", v)
+                    Rectangle {
+                        x: Style.space(5)
+                        y: Style.space(5)
+                        width: Math.round(parent.width * 0.6)
+                        height: Style.space(2)
+                        color: Commons.Color.foreground
+                    }
+
+                    Rectangle {
+                        x: Style.space(5)
+                        y: Style.space(10)
+                        width: Math.round(parent.width * 0.78)
+                        height: Style.space(2)
+                        color: Commons.Color.muted
+                    }
+                }
             }
         }
 
-        FormRow {
-            label: "Position"
+        LeadField {
+            label: "Show at"
 
-            Dropdown {
-                showLabel: false
+            Segmented {
                 options: [
-                    {
-                        value: "auto",
-                        label: "Opposite the bar"
-                    },
                     {
                         value: "top",
                         label: "Top"
@@ -155,21 +148,74 @@ SettingsPage {
                     {
                         value: "bottom",
                         label: "Bottom"
+                    },
+                    {
+                        value: "auto",
+                        label: "Away from bar"
                     }
                 ]
                 value: Config.notifications.position
-                onChanged: v => {
-                    Config.set("notifications.position", v);
-                    // See ThemePage: picking ends the binding.
-                    value = Qt.binding(() => Config.notifications.position);
-                }
+                onChanged: v => Config.set("notifications.position", v)
             }
         }
 
-        FormRow {
+        LeadField {
+            label: "Visible at once"
+
+            Stepper {
+                from: 1
+                to: 20
+                value: Config.notifications.maxVisible
+                onModified: v => Config.set("notifications.maxVisible", v)
+            }
+        }
+    }
+
+    SettingSection {
+        title: "Seconds on screen"
+        help: "0 stays until dismissed."
+
+        SettingRow {
+            label: "Low"
+
+            Stepper {
+                from: 0
+                to: 3600
+                value: Math.round(Config.notifications.timeoutLow)
+                onModified: v => page.setTimeout("low", v)
+            }
+        }
+
+        SettingRow {
+            label: "Normal"
+
+            Stepper {
+                from: 0
+                to: 3600
+                value: Math.round(Config.notifications.timeoutNormal)
+                onModified: v => page.setTimeout("normal", v)
+            }
+        }
+
+        SettingRow {
+            label: "Critical"
+
+            Stepper {
+                from: 0
+                to: 3600
+                value: Math.round(Config.notifications.timeoutCritical)
+                onModified: v => page.setTimeout("critical", v)
+            }
+        }
+    }
+
+    SettingSection {
+        title: "History"
+
+        SettingRow {
             label: "History kept"
 
-            NumberField {
+            Stepper {
                 from: 0
                 to: 1000
                 value: Config.notifications.historyDepth
@@ -178,61 +224,32 @@ SettingsPage {
         }
     }
 
-    // Not a notification, but the nearest thing to one: something the shell
-    // tells you on its own, by sound rather than a toast. Too small for a
-    // page of its own. Writes the `volumeTone` group.
-    FormSection {
-        title: "Volume tone"
-        // It plays at the new level, so you hear how loud it is and which
-        // device will play; silent when muted, at 0%, and when the output
-        // switches.
-        help: "A short click once the volume stops changing."
-
-        Toggle {
-            width: parent.width
-            label: "Tone after a volume change"
-            checked: Config.volumeTone.enabled
-            onClicked: Config.set("volumeTone.enabled", !Config.volumeTone.enabled)
-        }
-
-        Toggle {
-            width: parent.width
-            label: "Volume keys and other apps too"
-            description: "Off: only the control centre and pshell audio."
-            // Inert, not hidden, while the tone is off; see ThemePage.
-            enabled: Config.volumeTone.enabled
-            opacity: Config.volumeTone.enabled ? 1 : 0.4
-            checked: Config.volumeTone.keys
-            onClicked: Config.set("volumeTone.keys", !Config.volumeTone.keys)
-        }
-    }
-
-    FormSection {
+    SettingSection {
         title: "Muted apps"
         help: "Muted apps still reach history, they just never toast."
 
-        Text {
-            width: parent.width
+        SettingRow {
             visible: page.muteRows.length === 0
-            text: "No apps yet."
-            color: Commons.Color.muted
-            wrapMode: Text.WordWrap
-            font.family: Style.font.family
-            font.pixelSize: Style.font.bodySmall
+            enabled: false
+            label: "No apps yet"
         }
 
         Repeater {
             model: page.muteRows
 
-            Toggle {
+            SettingRow {
+                id: appRow
+
                 required property var modelData
 
-                width: parent.width
                 label: modelData.label
-                checked: History.isMuted({
-                    desktopEntry: modelData.key
-                }, Config.notifications.muted)
-                onClicked: page.toggleMute(modelData.key)
+
+                SettingSwitch {
+                    checked: History.isMuted({
+                        desktopEntry: appRow.modelData.key
+                    }, Config.notifications.muted)
+                    onToggled: page.toggleMute(appRow.modelData.key)
+                }
             }
         }
     }

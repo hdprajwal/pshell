@@ -118,7 +118,7 @@ pshell theme current              # what is in use
 
 The `set` commands write `config.json`, so they are the same as editing the file. A value matugen would reject is ignored and nothing is written. The command still prints nothing and exits 0; the warning only shows up in the shell's log, so check with `pshell theme current`.
 
-The settings app's Theme page has the same scheme, prefer and mode as dropdowns, with a row of swatches showing the palette. It uses the same setters, so it cannot save a value the command line would refuse.
+The settings app's Theme page has the same scheme, prefer and mode, with a small preview of your desktop and a strip showing the palette. It uses the same setters, so it cannot save a value the command line would refuse.
 
 ## Icons
 

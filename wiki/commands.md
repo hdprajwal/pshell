@@ -196,7 +196,7 @@ The session menu and its five actions. The five actions never ask first, and wor
 
 ## settings
 
-The settings window. Pages are `wallpaper`, `theme`, `notifications`, `weather` and `about`.
+The settings window. Pages are `wallpaper`, `theme`, `notifications`, `sound`, `weather` and `about`.
 
 | Command | What it does |
 |---|---|

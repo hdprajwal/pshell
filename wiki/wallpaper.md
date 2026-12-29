@@ -27,10 +27,10 @@ Every way of changing the wallpaper writes the `wallpaper` key in `config.json`.
 `pshell settings open wallpaper` shows `wallpaperDir` as a grid of thumbnails, in pages that fit the window.
 
 - Click a thumbnail to set it.
-- Click the folder path at the top to change the folder.
+- The wallpaper you have now is shown at the top. Click the folder path beside it to change the folder.
 - The scroll wheel, a swipe, or the arrows under the grid turn pages.
-- The shuffle button sets a random wallpaper.
-- The carousel button opens the fullscreen picker.
+- The Shuffle button sets a random wallpaper.
+- The Carousel button opens the fullscreen picker.
 
 The keyboard works too. See [Keybinds](keybinds.md#wallpaper-page-in-settings).
 

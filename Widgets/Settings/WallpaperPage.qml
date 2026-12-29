@@ -29,7 +29,7 @@ SettingsPage {
     // leave a ragged right edge on wide windows and overflow narrow ones.
     readonly property int columns: 4
     readonly property int gap: Style.spacing.lg
-    readonly property int toolbarGap: Style.spacing.lg
+    readonly property int leadGap: Style.spacing.xxxl
     readonly property int footerHeight: Style.space(26)
 
     // The keyboard ring sits outside its cell, so each page keeps this much
@@ -58,7 +58,7 @@ SettingsPage {
     // height depends on the footer. Reading the grid area would be a binding
     // loop.
     readonly property real _nominalHeight: cellWidth * 9 / 16
-    readonly property real _heightNoFooter: bodyHeight - toolbar.height - toolbarGap - 2 * ringOut
+    readonly property real _heightNoFooter: bodyHeight - lead.height - leadGap - 2 * ringOut
     readonly property int _rowsNoFooter: _fit(_heightNoFooter)
     readonly property bool paged: count > columns * _rowsNoFooter
     readonly property real gridHeight: paged ? _heightNoFooter - footerHeight : _heightNoFooter
@@ -153,9 +153,40 @@ SettingsPage {
         Wallpaper.set(Wallpaper.entries[index]);
     }
 
+    // The file name, read as a caption: no extension, no underscores.
+    readonly property string currentName: Wallpaper.current === "" ? "No wallpaper set" : baseName(Wallpaper.current).replace(/_/g, " ")
+
+    function baseName(path) {
+        return String(path).split("/").pop().replace(/\.[^.]+$/, "");
+    }
+
+    // The keyboard goes to the grid, whose arrows are what this page is for.
+    function takeFocus() {
+        keyboardUsed = true;
+        keys.forceActiveFocus();
+        return true;
+    }
+
+    // The buttons in the title are outside the grid, so its keys do not reach
+    // it from there. An arrow goes back to it.
+    function arrowToGrid(event) {
+        if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].indexOf(event.key) < 0)
+            return;
+        takeFocus();
+        event.accepted = true;
+    }
+
+    // The page has been opened: the keyboard goes to the grid, unless it is
+    // walking the sidebar and only passing through.
+    function arrive() {
+        sync();
+        if (onScreen && !editingDir && !SettingsApp.browsing)
+            keys.forceActiveFocus();
+    }
+
     // Open on the page holding the wallpaper that is up, cursor on it. Not
-    // while another tab is showing: this takes the keyboard, and coming back
-    // to the tab runs it again anyway.
+    // while another tab is showing: coming back to the tab runs it again
+    // anyway.
     function sync() {
         if (!onScreen)
             return;
@@ -163,8 +194,6 @@ SettingsPage {
         cursor = Math.max(0, Wallpaper.entries.indexOf(Wallpaper.current));
         keyboardUsed = false;
         reposition();
-        if (!editingDir)
-            keys.forceActiveFocus();
     }
 
     // After a resize or a rescan: the page count and size have changed under
@@ -247,7 +276,7 @@ SettingsPage {
             keys.forceActiveFocus();
     }
 
-    Component.onCompleted: Qt.callLater(page.sync)
+    Component.onCompleted: Qt.callLater(page.arrive)
     onPerPageChanged: Qt.callLater(page.reposition)
 
     Connections {
@@ -263,7 +292,7 @@ SettingsPage {
     // This page outlives both a tab switch and a closed window. Coming back
     // from either should land on the current wallpaper like a fresh open.
     onOnScreenChanged: if (onScreen)
-        Qt.callLater(page.sync)
+        Qt.callLater(page.arrive)
 
     // Switching tabs with the directory field open is Escape, not Enter: a
     // half-typed path must not become the wallpaper directory.
@@ -274,12 +303,36 @@ SettingsPage {
         finishEdit();
     }
 
+    actions: [
+        ActionButton {
+            label: "Shuffle"
+            icon: Glyphs.shuffle
+            enabled: page.count > 0
+            onClicked: Wallpaper.random()
+            Keys.onPressed: event => page.arrowToGrid(event)
+        },
+        // The grid's fullscreen sibling, one click away. The carousel is not a
+        // mode of this page -- it is its own overlay surface, because it wants
+        // the whole screen and an exclusive keyboard grab, which a page inside
+        // an xdg toplevel cannot have. It opens over this window, and Escape
+        // lands you back here. Disabled, not hidden, on an empty directory, so
+        // it reads as "nothing to browse" rather than a removed feature.
+        ActionButton {
+            label: "Carousel"
+            icon: Glyphs.carousel
+            enabled: page.count > 0
+            onClicked: WallpaperCarousel.open()
+            Keys.onPressed: event => page.arrowToGrid(event)
+        }
+    ]
+
     Item {
         id: keys
 
         width: parent.width
         height: page.bodyHeight
         focus: true
+        activeFocusOnTab: true
 
         Keys.onPressed: event => {
             // Keys the directory field leaves unhandled bubble up to here;
@@ -322,130 +375,108 @@ SettingsPage {
             event.accepted = true;
         }
 
-        // ---------------------------------------------------------- toolbar
-
-        Item {
-            id: toolbar
+        // ------------------------------------------------------------- lead
+        //
+        // The wallpaper that is up, by name, and the folder it came from.
+        PageLead {
+            id: lead
 
             anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: dirField.implicitHeight
+            showBar: false
 
-            // The directory, shortened to ~ and elided in the middle, where a
-            // long path keeps both the root you recognise and the folder name
-            // that matters. A Button so it hovers like every other control.
-            Button {
-                id: dirChip
-
-                readonly property real textMax: toolbar.width - actions.width - Style.spacing.lg - 2 * horizontalPadding - folderIcon.width - editIcon.width - 2 * chipRow.spacing
-
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !page.editingDir
-                height: toolbar.height
-                width: chipRow.implicitWidth + 2 * horizontalPadding
-                tooltipText: "Change directory"
-                onClicked: page.beginEdit()
-
-                Row {
-                    id: chipRow
-
-                    x: dirChip.horizontalPadding
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Style.spacing.md
-
-                    MaterialIcon {
-                        id: folderIcon
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: Glyphs.folder
-                        size: Math.round(Style.font.body * 1.1)
-                        color: Commons.Color.muted
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(0, Math.min(implicitWidth, dirChip.textMax))
-                        text: page.dirLabel
-                        elide: Text.ElideMiddle
-                        color: Commons.Color.foreground
-                        font.family: Style.font.family
-                        font.pixelSize: Style.font.body
-                    }
-
-                    // A pencil, not a dropdown arrow: the chip turns into a
-                    // text field, it does not open a list.
-                    MaterialIcon {
-                        id: editIcon
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: Glyphs.edit
-                        size: Style.font.bodySmall
-                        color: Commons.Color.muted
-                    }
-                }
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                text: page.currentName
+                color: Commons.Color.foreground
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.family: Style.font.family
+                font.pixelSize: Style.font.title
             }
 
-            // Enter or clicking away saves; Escape puts the chip back as it
-            // was.
-            TextField {
-                id: dirField
+            LeadField {
+                id: folder
 
-                anchors.left: parent.left
-                anchors.right: actions.left
-                anchors.rightMargin: Style.spacing.lg
-                anchors.verticalCenter: parent.verticalCenter
-                visible: page.editingDir
-                onEditingFinished: page.finishEdit()
+                label: "Folder"
+                width: parent.width
 
-                Keys.onEscapePressed: {
-                    page._cancelEdit = true;
-                    page.finishEdit();
-                }
-            }
+                // Shortened to ~ and elided in the middle, where a long path
+                // keeps both the root you recognise and the folder name that
+                // matters. The pencil says it turns into a text field.
+                Button {
+                    id: dirChip
 
-            Row {
-                id: actions
+                    readonly property real textMax: folder.width - 2 * horizontalPadding - folderIcon.width - editIcon.width - 2 * chipRow.spacing
 
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.spacing.xs
+                    visible: !page.editingDir
+                    bordered: true
+                    focusable: true
+                    height: Style.spacing.controlHeight
+                    width: chipRow.implicitWidth + 2 * horizontalPadding
+                    tooltipText: "Change folder"
+                    onClicked: page.beginEdit()
 
-                PanelActionButton {
-                    size: toolbar.height
-                    tooltipText: "Shuffle"
-                    enabled: page.count > 0
-                    opacity: enabled ? 1 : 0.4
-                    onClicked: Wallpaper.random()
+                    Row {
+                        id: chipRow
 
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        name: Glyphs.shuffle
-                        size: Style.font.icon
-                        color: Commons.Color.foreground
+                        x: dirChip.horizontalPadding
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Style.spacing.md
+
+                        MaterialIcon {
+                            id: folderIcon
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: Glyphs.folder
+                            size: Style.font.icon
+                            color: Commons.Color.muted
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, Math.min(implicitWidth, dirChip.textMax))
+                            textFormat: Text.PlainText
+                            text: page.dirLabel
+                            elide: Text.ElideMiddle
+                            color: Commons.Color.foreground
+                            font.family: Style.font.family
+                            font.pixelSize: Style.font.body
+                        }
+
+                        MaterialIcon {
+                            id: editIcon
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: Glyphs.edit
+                            size: Style.font.bodySmall
+                            color: Commons.Color.muted
+                        }
+                    }
+
+                    FocusRing {
+                        visible: dirChip.activeFocus
                     }
                 }
 
-                // The grid's fullscreen sibling, one click away. The carousel
-                // is not a mode of this page -- it is its own overlay
-                // surface, because it wants the whole screen and an exclusive
-                // keyboard grab, which a page inside an xdg toplevel cannot
-                // have. It opens over this window, and Escape lands you back
-                // here. Disabled, not hidden, on an empty directory, so it
-                // reads as "nothing to browse" rather than a removed feature.
-                PanelActionButton {
-                    size: toolbar.height
-                    tooltipText: "Carousel"
-                    enabled: page.count > 0
-                    opacity: enabled ? 1 : 0.4
-                    onClicked: WallpaperCarousel.open()
+                // Enter or clicking away saves; Escape puts the chip back as
+                // it was.
+                TextField {
+                    id: dirField
 
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        name: Glyphs.carousel
-                        size: Style.font.icon
-                        color: Commons.Color.foreground
+                    width: Math.min(folder.width, Style.space(360))
+                    height: Style.spacing.controlHeight
+                    visible: page.editingDir
+                    onEditingFinished: page.finishEdit()
+
+                    Keys.onEscapePressed: {
+                        page._cancelEdit = true;
+                        page.finishEdit();
+                    }
+
+                    FocusRing {
+                        visible: dirField.activeFocus
                     }
                 }
             }
@@ -456,10 +487,14 @@ SettingsPage {
         Item {
             id: gridArea
 
-            anchors.top: toolbar.bottom
-            anchors.topMargin: page.toolbarGap
+            anchors.top: lead.bottom
+            anchors.topMargin: page.leadGap
             anchors.left: parent.left
             anchors.right: parent.right
+            // The room the ring needs, taken from outside, so the pictures
+            // line up with everything above them.
+            anchors.leftMargin: -page.ringOut
+            anchors.rightMargin: -page.ringOut
             anchors.bottom: footer.top
 
             // A sentence, not a blank pane: an empty grid looks like the
@@ -503,7 +538,7 @@ SettingsPage {
                 // in thumbnails rather than empty plates.
                 cacheBuffer: Math.max(0, Math.round(width))
 
-                // A drag moves currentIndex as it goes; follow it so the dots
+                // A drag moves currentIndex as it goes; follow it so the count
                 // and the cursor keep up with the finger.
                 onCurrentIndexChanged: {
                     if (!moving || currentIndex < 0 || currentIndex === page.shown)
@@ -691,7 +726,7 @@ SettingsPage {
                                     anchors.right: parent.right
                                     anchors.leftMargin: Style.spacing.md
                                     anchors.rightMargin: Style.spacing.md
-                                    text: String(thumb.modelData).split("/").pop().replace(/\.[^.]+$/, "")
+                                    text: page.baseName(thumb.modelData)
                                     elide: Text.ElideMiddle
                                     color: Commons.Color.foreground
                                     font.family: Style.font.family
@@ -779,44 +814,12 @@ SettingsPage {
                     }
                 }
 
-                Row {
+                Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    // A huge directory would push the dots under the counter;
-                    // the arrows and the counter are enough then.
-                    visible: implicitWidth <= footer.width - 2 * (counter.implicitWidth + Style.spacing.lg + footer.height + Style.spacing.sm)
-
-                    Repeater {
-                        model: page.pageCount
-
-                        Item {
-                            id: dot
-
-                            required property int index
-
-                            width: Style.space(14)
-                            height: footer.height
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Style.space(6)
-                                height: width
-                                radius: width / 2
-                                color: dot.index === page.shown ? Commons.Color.accent : Util.alpha(Commons.Color.foreground, dotMouse.containsMouse ? 0.5 : 0.25)
-                            }
-
-                            MouseArea {
-                                id: dotMouse
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    page.turnTo(dot.index);
-                                    keys.forceActiveFocus();
-                                }
-                            }
-                        }
-                    }
+                    text: (page.shown + 1) + " / " + page.pageCount
+                    color: Commons.Color.foreground
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.body
                 }
 
                 PanelActionButton {
@@ -835,17 +838,6 @@ SettingsPage {
                         color: Commons.Color.foreground
                     }
                 }
-            }
-
-            Text {
-                id: counter
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: (page.shown + 1) + " / " + page.pageCount
-                color: Commons.Color.muted
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
             }
         }
     }
