@@ -4,22 +4,25 @@ This page covers installing pshell, updating it, starting it, installing the `ps
 
 ## Install
 
-On Arch or CachyOS, the install script does all of it:
+On Arch or CachyOS, install it and then start it:
 
 ```sh
-git clone https://github.com/hdprajwal/pshell ~/.config/quickshell/pshell
-~/.config/quickshell/pshell/install.sh
-pshell run
+curl -fsSL https://raw.githubusercontent.com/hdprajwal/pshell/main/install.sh | sh
+pshell run -d
 ```
 
-It runs in two halves:
+`-d` runs it in the background, so you can close the terminal.
+
+The install script works in two halves:
 
 1. **Packages.** Quickshell, git, and every program in [Other programs](#other-programs). Each comes from the repos when the repos have it, and from the AUR through yay or paru when they do not. Anything already installed is skipped. It leaves power-profiles-daemon out when TLP or auto-cpufreq is installed, since those do the same job.
-2. **Setup.** It writes `~/.config/pshell/config.json` from `config.example.json` (never over one you have), links the `pshell` command into `~/.local/bin`, builds the [AI usage](ai-usage.md) helper when Go 1.24 or newer is installed, and starts walker's elephant service.
+2. **Setup.** It clones pshell into `~/.config/quickshell/pshell`, or [updates](#updating) the copy you have. It writes `~/.config/pshell/config.json` from `config.example.json` (never over one you have), links the `pshell` command into `~/.local/bin`, builds the [AI usage](ai-usage.md) helper when Go 1.24 or newer is installed, and starts walker's elephant service.
 
 It does not start the bar, edit your Hyprland config, or enable system services such as NetworkManager or bluetooth. At the end it prints what is left for you: the line for your Hyprland config if it does not start pshell yet, services that are installed but off, and any other notification daemon or shell that is running.
 
-It is safe to run again.
+It is safe to run again. To read it first, or to keep the checkout somewhere else, clone the repository and run its `install.sh`. That one sets up the checkout it is in, and does not pull.
+
+Options go after `sh -s --`, for example `curl ... | sh -s -- --core`, or straight after `install.sh`.
 
 | Option | What it does |
 |---|---|

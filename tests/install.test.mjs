@@ -59,7 +59,9 @@ printf 'cwd\\t%s\\n' "$(pwd)" >> "${log}"
     const checkout = join(root, "checkout");
     mkdirSync(join(checkout, "bin"), { recursive: true });
     writeFileSync(join(checkout, "shell.qml"), "// fake\n");
-    writeFileSync(join(checkout, "bin", "pshell"), "#!/bin/sh\n");
+    // It fails, as the real one does when no shell is running.
+    writeFileSync(join(checkout, "bin", "pshell"), "#!/bin/sh\nexit 1\n");
+    chmodSync(join(checkout, "bin", "pshell"), 0o755);
     copyFileSync(join(repo, "config.example.json"), join(checkout, "config.example.json"));
     copyFileSync(join(repo, "install.sh"), join(checkout, "install.sh"));
     chmodSync(join(checkout, "install.sh"), 0o755);
@@ -234,6 +236,61 @@ test("a Hyprland config that starts it with qs -p is told about pshell run", () 
     assert.match(r.stdout, /already starts pshell/);
     assert.ok(r.stdout.includes(`${box.checkout}/bin/pshell run`));
     assert.doesNotMatch(r.stdout, /exec-once/);
+});
+
+test("the last step is a command that works from where you are", () => {
+    const box = sandbox();
+    const bin = join(box.home, ".local", "bin");
+    let r = run(box, ["--skip-packages"]);
+    assert.ok(r.stdout.includes(`then start it: ${bin}/pshell run -d`), r.stdout);
+    r = run(box, ["--skip-packages"], { PATH: `${box.stub}:${bin}:/usr/bin:/bin` });
+    assert.ok(r.stdout.includes("then start it: pshell run -d"), r.stdout);
+
+    writeFileSync(join(box.checkout, "bin", "pshell"), "#!/bin/sh\necho false\n");
+    r = run(box, ["--skip-packages"]);
+    assert.match(r.stdout, /pshell is running/);
+    assert.doesNotMatch(r.stdout, /then start it/);
+});
+
+// install.sh piped into sh, as with curl. `git clone` is a stub that copies
+// the fake checkout, so nothing is fetched.
+function pipedBox() {
+    const box = sandbox();
+    writeFileSync(join(box.stub, "git"), `#!/bin/sh
+printf 'git\\t%s\\t%s\\n' "$1" "$2" >> "${box.log}"
+[ "$1" != clone ] || cp -r "${box.checkout}" "$3"
+`);
+    chmodSync(join(box.stub, "git"), 0o755);
+    return box;
+}
+
+test("piped into sh, it clones to the documented path and sets up from there", () => {
+    const box = pipedBox();
+    const r = spawnSync("sh", ["-s", "--", "--skip-packages"], {
+        encoding: "utf8",
+        cwd: box.checkout,
+        input: readFileSync(join(repo, "install.sh")),
+        env: { PATH: `${box.stub}:/usr/bin:/bin`, HOME: box.home },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(calls(box, "git"), [["clone", "https://github.com/hdprajwal/pshell"]]);
+    const installed = join(box.home, ".config", "quickshell", "pshell");
+    assert.equal(readlinkSync(join(box.home, ".local", "bin", "pshell")), join(installed, "bin", "pshell"));
+    assert.ok(existsSync(join(box.home, ".config", "pshell", "config.json")));
+});
+
+test("piped into sh, questions are answered from the terminal", { skip: !existsSync("/usr/bin/script") && "needs script(1)" }, () => {
+    const box = pipedBox();
+    writeFileSync(join(box.stub, "sudo"), `#!/bin/sh\nread -r answer\nprintf 'sudo\\t%s\\n' "$answer" >> "${box.log}"\n`);
+    // script(1) gives the pipeline a terminal and types our input into it.
+    const r = spawnSync("script", ["-qec", `cat "${join(repo, "install.sh")}" | sh -s -- --core --skip-setup`, "/dev/null"], {
+        encoding: "utf8",
+        input: "yes please\n",
+        timeout: 20000,
+        env: { PATH: `${box.stub}:/usr/bin:/bin`, HOME: box.home, SHELL: "/bin/sh", INSTALLED: "", REPO: "quickshell git" },
+    });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(calls(box, "sudo"), [["yes please"]]);
 });
 
 test("an unknown option fails with usage", () => {

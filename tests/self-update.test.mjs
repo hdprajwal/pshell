@@ -519,6 +519,31 @@ test("piped, it updates the install the pshell command links to, not the directo
     assert.equal(head(box), old);
 });
 
+test("installing over an existing install updates it and keeps config.json", t => {
+    const box = sandbox(t);
+    startShell(box);
+    writeFileSync(join(box.checkout, "Other.qml"), "mine\n");
+    box.commit("Second", { "shell.qml": "// two\n" });
+
+    const r = piped(box, ["--skip-packages"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(head(box), latest(box));
+    assert.equal(read(box, "Other.qml"), "mine\n");
+    assert.equal(readFileSync(join(box.home, ".config", "pshell", "config.json"), "utf8"), "{\"mine\": true}\n");
+    assert.match(r.stdout, /restarted/);
+    assert.match(r.stdout, /pshell is running/);
+    assert.equal(r.stdout.match(/Building the AI usage helper/g).length, 1);
+});
+
+test("running a checkout's own install.sh does not pull", t => {
+    const box = sandbox(t);
+    const old = head(box);
+    box.commit("Second", { "shell.qml": "// two\n" });
+    const r = spawnSync(join(box.checkout, "install.sh"), ["--skip-packages"], { encoding: "utf8", env: box.env });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(head(box), old);
+});
+
 test("--update with no install says so and clones nothing", t => {
     const box = sandbox(t);
     rmSync(join(box.home, ".local"), { recursive: true });

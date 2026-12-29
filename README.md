@@ -6,17 +6,19 @@ A bar widget is either a program that prints a line to stdout, or a QML file. Sc
 
 ## Install
 
-On Arch or CachyOS, clone it and run the install script:
+On Arch or CachyOS:
 
 ```sh
-git clone https://github.com/hdprajwal/pshell ~/.config/quickshell/pshell
-~/.config/quickshell/pshell/install.sh
-pshell run
+curl -fsSL https://raw.githubusercontent.com/hdprajwal/pshell/main/install.sh | sh
 ```
 
-The script installs Quickshell and the programs pshell's features use, from the repos or the AUR (through yay or paru). Then it writes `~/.config/pshell/config.json`, puts the `pshell` command in `~/.local/bin`, and builds the AI usage helper. It is safe to run again. `--core` installs only what pshell itself needs, `--dry-run` shows what it would do, and `--help` lists the rest.
+This installs Quickshell and the programs pshell's features use, from the repos or the AUR (through yay or paru). Then it clones pshell into `~/.config/quickshell/pshell`, writes `~/.config/pshell/config.json`, puts the `pshell` command in `~/.local/bin`, and builds the AI usage helper. It is safe to run again. To pass options, end the line with `| sh -s -- --core` instead: `--core` installs only what pshell itself needs, `--dry-run` shows what it would do, and `--help` lists the rest.
 
-`~/.local/bin` must be on your `PATH` for the last line to work. `pshell run` starts the shell in the foreground, with [settings that make it use less memory](wiki/getting-started.md#memory-use).
+Then start it. `~/.local/bin` must be on your `PATH`:
+
+```sh
+pshell run -d
+```
 
 To start it with Hyprland, add this to `hyprland.conf`:
 

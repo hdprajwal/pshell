@@ -43,7 +43,8 @@ Installs the packages pshell uses, then sets it up.
 
 The checkout is the one this script sits in. Run from anywhere else (piped
 from curl, say), it uses $PSHELL_DIR, then the checkout ~/.local/bin/pshell
-links to, then ~/.config/quickshell/pshell, and clones if there is none.
+links to, then ~/.config/quickshell/pshell. It clones if there is none, and
+updates the one there is.
 EOF
 }
 
@@ -235,7 +236,10 @@ EOF
 
 # ---------------------------------------------------------------- setup
 
+# Sets checkout, and old_install when it was there before and is not the one
+# this script sits in.
 find_checkout() {
+    old_install=0
     # Piped into sh, $0 is "sh", which says nothing about where we are.
     case $0 in
         *install.sh)
@@ -251,6 +255,7 @@ find_checkout() {
     fi
     checkout=${checkout:-$HOME/.config/quickshell/pshell}
     if [ -f "$checkout/shell.qml" ]; then
+        old_install=1
         return
     fi
     [ "$update" = 0 ] || die "there is no pshell in $checkout to update"
@@ -324,7 +329,6 @@ build_helper() {
 }
 
 do_setup() {
-    find_checkout
     conf=$HOME/.config/pshell
 
     say "Setting up pshell from $checkout"
@@ -339,7 +343,8 @@ do_setup() {
 
     link "$checkout/bin/pshell" "$bin/pshell"
 
-    build_helper
+    # An update has just built it.
+    [ "$update" = 1 ] || build_helper
 
     # elephant is a user service. `elephant service enable` writes the unit
     # but does not start it, and walker without it finds nothing.
@@ -401,7 +406,15 @@ next_steps() {
         fi
     done
 
-    note "then run: pshell run"
+    # Only fails when no shell is running from this checkout.
+    if "$checkout/bin/pshell" lock isLocked >/dev/null 2>&1; then
+        note "pshell is running"
+    else
+        case ":$PATH:" in
+            *":$bin:"*) note "then start it: pshell run -d" ;;
+            *) note "then start it: $bin/pshell run -d" ;;
+        esac
+    fi
 }
 
 # ---------------------------------------------------------------- update
@@ -410,7 +423,6 @@ in_checkout() { git -C "$checkout" "$@"; }
 
 # Everything that can stop an update is checked before any file changes.
 do_update() {
-    find_checkout
     have git || die "git is needed to update pshell"
     [ -e "$checkout/.git" ] || die "$checkout is not a git clone, so it cannot be updated"
 
@@ -548,10 +560,32 @@ restart_failed() {
 # Called on the last line, so sh has read the whole script before anything
 # runs. An update replaces this file, and a download can stop halfway.
 main() {
+    # Piped into sh, stdin is this script, so pacman's questions are asked
+    # on the terminal.
+    case $0 in
+        *install.sh) steps ;;
+        *)
+            if [ ! -t 0 ] && (: </dev/tty) 2>/dev/null; then
+                steps </dev/tty
+            else
+                steps
+            fi
+            ;;
+    esac
+}
+
+steps() {
     [ "$dry" = 0 ] || say "Dry run: nothing will be changed"
     [ "$packages" = 0 ] || install_packages
-    [ "$setup" = 0 ] || do_setup
-    [ "$update" = 0 ] || do_update
+    if [ "$setup" = 1 ] || [ "$update" = 1 ]; then
+        find_checkout
+        # Installing over an install that is already there updates it.
+        if [ "$old_install" = 1 ] && [ -e "$checkout/.git" ]; then
+            update=1
+        fi
+        [ "$update" = 0 ] || do_update
+        [ "$setup" = 0 ] || do_setup
+    fi
     say "Done"
 }
 
