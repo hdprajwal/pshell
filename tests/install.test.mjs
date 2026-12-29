@@ -293,6 +293,69 @@ test("piped into sh, questions are answered from the terminal", { skip: !existsS
     assert.deepEqual(calls(box, "sudo"), [["yes please"]]);
 });
 
+// Runs setup with a Hyprland config and a terminal, typing `answer`.
+function autostart(files, answer) {
+    const box = sandbox();
+    const hypr = join(box.home, ".config", "hypr");
+    mkdirSync(hypr, { recursive: true });
+    for (const [name, content] of Object.entries(files))
+        writeFileSync(join(hypr, name), content);
+    const r = spawnSync("script", ["-qec", `"${join(box.checkout, "install.sh")}" --skip-packages`, "/dev/null"], {
+        encoding: "utf8",
+        input: answer + "\n",
+        timeout: 20000,
+        env: { PATH: `${box.stub}:/usr/bin:/bin`, HOME: box.home, SHELL: "/bin/sh" },
+    });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const after = Object.fromEntries(Object.keys(files).map(f => [f, readFileSync(join(hypr, f), "utf8")]));
+    return { box, after, out: r.stdout };
+}
+const needsScript = { skip: !existsSync("/usr/bin/script") && "needs script(1)" };
+
+test("yes adds the autostart line to the end of hyprland.conf", needsScript, () => {
+    // No newline at the end, which must not join the two lines.
+    const { box, after } = autostart({ "hyprland.conf": "a = 1" }, "y");
+    assert.equal(after["hyprland.conf"], `a = 1\n# pshell\nexec-once = ${box.checkout}/bin/pshell run\n`);
+
+    // The next run finds it.
+    const r = run(box, ["--skip-packages"]);
+    assert.match(r.stdout, /already starts pshell/);
+});
+
+test("with a hyprland.lua, the line goes there and not in hyprland.conf", needsScript, () => {
+    const { box, after } = autostart({ "hyprland.conf": "a = 1\n", "hyprland.lua": "local a = 1\n" }, "yes");
+    assert.equal(after["hyprland.conf"], "a = 1\n");
+    assert.equal(after["hyprland.lua"],
+        `local a = 1\n\n-- pshell\nhl.on("hyprland.start", function() hl.exec_cmd("${box.checkout}/bin/pshell run") end)\n`);
+});
+
+test("anything but yes leaves the Hyprland config alone", needsScript, () => {
+    for (const answer of ["", "n", "yikes"]) {
+        const { after, out } = autostart({ "hyprland.conf": "a = 1\n" }, answer);
+        assert.equal(after["hyprland.conf"], "a = 1\n");
+        assert.match(out, /not added/);
+    }
+});
+
+test("a hyprland.lua that ends in a return is not offered the line", needsScript, () => {
+    const { after, out } = autostart({ "hyprland.lua": "local a = 1\nreturn a\n" }, "y");
+    assert.equal(after["hyprland.lua"], "local a = 1\nreturn a\n");
+    assert.doesNotMatch(out, /Add it now/);
+    assert.match(out, /hyprland\.start/);
+});
+
+test("with no terminal it does not ask, and prints the line", () => {
+    const box = sandbox();
+    const file = join(box.home, ".config", "hypr", "hyprland.conf");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, "a = 1\n");
+    const r = run(box, ["--skip-packages"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(file, "utf8"), "a = 1\n");
+    assert.doesNotMatch(r.stdout, /Add it now/);
+    assert.match(r.stdout, /exec-once/);
+});
+
 test("an unknown option fails with usage", () => {
     const box = sandbox();
     const r = run(box, ["--frobnicate"]);

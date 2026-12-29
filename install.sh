@@ -13,10 +13,10 @@
 #   2. Setup. The checkout, config.json, the `pshell` command on PATH, the
 #      AI usage helper, and walker's elephant service.
 #
-# What it will not do: start the bar, edit your Hyprland config, or enable
-# system services. A second bar next to a running one is two bars; your
-# Hyprland config is yours; and switching on NetworkManager on a machine
-# that runs iwd takes the network down. It prints those steps instead.
+# What it will not do: start the bar, enable system services, or edit your
+# Hyprland config without asking. A second bar next to a running one is two
+# bars, and switching on NetworkManager on a machine that runs iwd takes the
+# network down. It prints those steps instead.
 #
 # With --update it does neither: it brings the checkout up to date, rebuilds
 # the AI usage helper and restarts the shell. `pshell self-update` runs that.
@@ -361,6 +361,51 @@ do_setup() {
     next_steps
 }
 
+# Offers to add the line that starts pshell with Hyprland, and prints it when
+# there is nobody to ask, no config to add it to, or the answer is not yes.
+autostart() {
+    conf_line="exec-once = $checkout/bin/pshell run"
+    lua_line="hl.on(\"hyprland.start\", function() hl.exec_cmd(\"$checkout/bin/pshell run\") end)"
+
+    # Hyprland reads hyprland.lua instead of hyprland.conf when it is there.
+    file=''
+    if [ -f "$hypr/hyprland.lua" ]; then
+        # Lua allows nothing after a return at the end of the file.
+        if ! grep -q '^return' "$hypr/hyprland.lua"; then
+            file=$hypr/hyprland.lua
+            line=$lua_line
+            comment='--'
+        fi
+    elif [ -f "$hypr/hyprland.conf" ]; then
+        file=$hypr/hyprland.conf
+        line=$conf_line
+        comment='#'
+    fi
+
+    if [ -n "$file" ] && [ "$dry" = 0 ] && [ -t 0 ]; then
+        note "to start pshell with Hyprland, $file needs this line:"
+        note "    $line"
+        printf '    Add it now? [y/N] '
+        read -r answer || answer=''
+        case $answer in
+            [Yy]|[Yy][Ee][Ss])
+                if printf '\n%s pshell\n%s\n' "$comment" "$line" >>"$file"; then
+                    note "added; pshell starts at your next login"
+                    return
+                fi
+                warn "could not write to $file"
+                ;;
+        esac
+        note "not added; you can add it yourself"
+        return
+    fi
+
+    note "start pshell with Hyprland. In hyprland.conf:"
+    note "    $conf_line"
+    note "or in hyprland.lua (Hyprland 0.55 and later):"
+    note "    $lua_line"
+}
+
 next_steps() {
     say "Next steps"
 
@@ -379,10 +424,7 @@ next_steps() {
         note "your Hyprland config already starts pshell. If it uses \`qs -p\`, this uses less memory:"
         note "    $checkout/bin/pshell run"
     else
-        note "start pshell with Hyprland. In hyprland.conf:"
-        note "    exec-once = $checkout/bin/pshell run"
-        note "or in hyprland.lua (Hyprland 0.55 and later):"
-        note "    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"$checkout/bin/pshell run\") end)"
+        autostart
     fi
 
     # pshell is the notification server, and only one can own the name.

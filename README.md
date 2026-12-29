@@ -20,7 +20,7 @@ Then start it. `~/.local/bin` must be on your `PATH`:
 pshell run -d
 ```
 
-To start it with Hyprland, add this to `hyprland.conf`:
+The installer offers to start it with Hyprland. To do that by hand, add this to `hyprland.conf`:
 
 ```text
 exec-once = ~/.config/quickshell/pshell/bin/pshell run
