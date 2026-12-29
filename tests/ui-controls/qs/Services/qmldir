@@ -1,0 +1,2 @@
+module qs.Services
+singleton Glyphs 1.0 Glyphs.qml

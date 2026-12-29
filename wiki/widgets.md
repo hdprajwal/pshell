@@ -326,12 +326,13 @@ See [Session](session.md#keybind-sheet).
 
 A gear that opens the settings window. It lights up while the window is open. You can also open the window from the control centre or with `pshell settings toggle`.
 
-The settings window has six pages, and a search box that finds a setting on any of them:
+The settings window has seven pages, and a search box that finds a setting on any of them:
 
 | Page | What it covers |
 |---|---|
 | Wallpaper | A thumbnail grid of your wallpapers. See [Wallpaper](wallpaper.md). |
 | Theme | Scheme, prefer, mode, and the palette in use. See [Theming](theming.md). |
+| Bar | Position, thickness, fonts, spacing, and which widgets are where. See [Configuration](configuration.md#the-bar-page). |
 | Notifications | Toast lifetimes, stack size, position, history depth and muted apps. See [Notifications](notifications.md). |
 | Sound | The volume tone. See [Session](session.md#volume-tone). |
 | Weather | Place, coordinates, units, refresh interval, hours shown, and the current reading. See [Weather](weather.md). |

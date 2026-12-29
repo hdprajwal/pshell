@@ -25,7 +25,7 @@ for (const suite of ["dropdowns", "slider", "settings"]) {
                 cpSync(join(repo, "Commons", file), join(dir, "qs/Commons", file));
             cpSync(join(repo, "Services/Proc.js"), join(dir, "qs/Services/Proc.js"));
             cpSync(join(repo, "Ui"), join(dir, "qs/Ui"), { recursive: true });
-            for (const file of ["FocusRing.qml", "Segmented.qml", "SettingSwitch.qml", "Stepper.qml"])
+            for (const file of ["FocusRing.qml", "Segmented.qml", "SettingSwitch.qml", "Stepper.qml", "WidgetPicker.qml", "WidgetStrip.qml"])
                 cpSync(join(repo, "Widgets/Settings", file), join(dir, file));
 
             const run = spawnSync(runner, ["-import", dir, "-input", join(dir, `tst_${suite}.qml`)], {

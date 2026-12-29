@@ -129,6 +129,74 @@ function setWidgetSetting(data, widgetId, key, value) {
     return root;
 }
 
+// The functions above find a widget by name, and so only ever the first of its
+// kind. The settings app's Bar page can have two scripts side by side, so what
+// follows takes a place: a section and an index in it.
+
+function sectionList(data, section) {
+    var list = data ? data[section] : undefined;
+    return Array.isArray(list) ? list : [];
+}
+
+function withSection(data, section, list) {
+    var root = {};
+    for (var k in data)
+        root[k] = data[k];
+    root[section] = list;
+    return root;
+}
+
+// An empty value takes the key out, which gives the widget its default back.
+function setEntry(data, section, index, key, value) {
+    var list = sectionList(data, section).slice();
+    if (index < 0 || index >= list.length)
+        return data;
+    var entry = {};
+    for (var k in list[index])
+        entry[k] = list[index][k];
+    if (value === undefined || value === null || value === "")
+        delete entry[key];
+    else
+        entry[key] = value;
+    list[index] = entry;
+    return withSection(data, section, list);
+}
+
+function insertEntry(data, section, index, entry) {
+    if (SECTIONS.indexOf(section) < 0)
+        return data;
+    var list = sectionList(data, section).slice();
+    list.splice(Math.max(0, Math.min(list.length, index)), 0, entry);
+    return withSection(data, section, list);
+}
+
+function removeEntry(data, section, index) {
+    var list = sectionList(data, section).slice();
+    if (index < 0 || index >= list.length)
+        return data;
+    list.splice(index, 1);
+    return withSection(data, section, list);
+}
+
+// Where one step along the bar, -1 or 1, takes a widget. Past the end of its
+// section is the near end of the next one. null at the end of the bar.
+function stepFrom(data, section, index, step) {
+    var next = index + step;
+    if (next >= 0 && next < sectionList(data, section).length)
+        return { section: section, index: next };
+    var beside = SECTIONS[SECTIONS.indexOf(section) + step];
+    if (beside === undefined)
+        return null;
+    return { section: beside, index: step > 0 ? 0 : sectionList(data, beside).length };
+}
+
+function moveEntry(data, section, index, to) {
+    var entry = sectionList(data, section)[index];
+    if (entry === undefined || !to)
+        return data;
+    return insertEntry(removeEntry(data, section, index), to.section, to.index, entry);
+}
+
 // Reading config.json (and state.json, which has the same shape problem) back
 // in. Returns the parsed object, or null when the text is not one.
 //

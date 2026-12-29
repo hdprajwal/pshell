@@ -142,6 +142,29 @@ It is a program name or a path, followed by any arguments of its own. The argume
 
 If you leave it out, pshell uses `$TERMINAL`, then the first of ghostty, kitty, alacritty, foot and wezterm that is installed. A terminal that is not installed is skipped for the next one.
 
+## A bar on the left or right
+
+With `position` set to `left` or `right`, `size` is the bar's width, and the `left`, `center` and `right` sections are at its top, middle and bottom.
+
+The bar is one icon wide there, so widgets show less:
+
+- Most show their icon without the text beside it. AI usage keeps its numbers, under the icons.
+- `activeWindow` shows the app's icon. Hover it for the title.
+- `clock` and `calendar` put each part of the time on a line of its own. Use a `format` with short parts, like `dd HH:mm`.
+- A script's text is turned on its side when it is too long to fit across.
+
+## The Bar page
+
+The settings app's Bar page sets most of the keys above without opening the file: `position`, `size`, `font`, `fontSize`, `barFontSize`, `barIconSize`, `gap`, `padding` and `margin`.
+
+It also shows each section of the bar as a row of icons:
+
+- Hover an icon for its name.
+- Click it for its settings, two arrows that move it along the bar and into the next section, and a bin that takes it off. You can undo a removal until you do something else on the page or leave it.
+- The `+` at the end of a row adds a widget: a built-in one, a [script](script-widgets.md), or one from `~/.config/pshell/widgets/`.
+
+It has the common settings of each built-in widget, not all of them, and none of the settings of a QML widget. Those stay as they are in the file. If `margin` has a number for each side, changing it on the page sets all four.
+
 ## The settings app writes this file
 
 The settings window (`pshell settings toggle`) saves its changes to `config.json`. So do a few commands, like `pshell wallpaper set` and `pshell theme setScheme`.

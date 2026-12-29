@@ -12,10 +12,16 @@ Item {
     property bool showBar: true
     property alias scene: sceneItem.data
 
-    readonly property int barSize: Style.space(9)
+    // Drawn thicker than to scale, or it would be three pixels.
+    readonly property real barScale: 0.36
+    readonly property int barSize: Math.max(Style.space(4), Math.min(Style.space(30), Style.space(Config.size * barScale)))
     // How far a bar on that edge reaches in, for a scene that stays clear.
-    readonly property int sceneTop: showBar && Config.position === "top" ? barSize : 0
-    readonly property int sceneBottom: showBar && Config.position === "bottom" ? barSize : 0
+    readonly property int sceneTop: showBar && Config.position === "top" ? barSize + _margin("top") : 0
+    readonly property int sceneBottom: showBar && Config.position === "bottom" ? barSize + _margin("bottom") : 0
+
+    function _margin(side) {
+        return Math.min(Style.space(30), Style.space(Config.margin[side] * barScale));
+    }
 
     implicitHeight: Math.round(width * 9 / 16)
     height: implicitHeight
@@ -45,10 +51,10 @@ Item {
             readonly property bool upright: Config.position === "left" || Config.position === "right"
 
             visible: root.showBar
-            x: Config.position === "right" ? parent.width - width : 0
-            y: Config.position === "bottom" ? parent.height - height : 0
-            width: upright ? root.barSize : parent.width
-            height: upright ? parent.height : root.barSize
+            x: Config.position === "right" ? parent.width - width - root._margin("right") : root._margin("left")
+            y: Config.position === "bottom" ? parent.height - height - root._margin("bottom") : root._margin("top")
+            width: upright ? root.barSize : parent.width - root._margin("left") - root._margin("right")
+            height: upright ? parent.height - root._margin("top") - root._margin("bottom") : root.barSize
             color: Commons.Color.bar.background
 
             Repeater {
