@@ -12,8 +12,10 @@ BarWidget {
     property var cfg: ({})
     readonly property string format: cfg.format || "ddd dd MMM  HH:mm"
 
-    implicitWidth: label.implicitWidth
-    implicitHeight: root.barSize
+    readonly property string time: Qt.formatDateTime(clock.date, root.format)
+
+    implicitWidth: root.vertical ? root.barSize : label.implicitWidth
+    implicitHeight: root.vertical ? label.implicitHeight : root.barSize
 
     SystemClock {
         id: clock
@@ -23,7 +25,8 @@ BarWidget {
     Text {
         id: label
         anchors.centerIn: parent
-        text: Qt.formatDateTime(clock.date, root.format)
+        text: root.vertical ? Util.stackWords(root.time) : root.time
+        horizontalAlignment: Text.AlignHCenter
         color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.body

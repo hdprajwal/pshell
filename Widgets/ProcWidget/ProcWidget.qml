@@ -30,7 +30,7 @@ BarWidget {
     // Nothing to show collapses the slot, matching Waybar's own hidden-
     // module behaviour, rather than sitting there as an empty pill.
     implicitWidth: root.content !== "" ? button.implicitWidth : 0
-    implicitHeight: root.barSize
+    implicitHeight: button.implicitHeight
     visible: root.content !== ""
 
     function apply(raw) {
@@ -63,6 +63,10 @@ BarWidget {
         bar: root.bar
         text: root.content
         tooltipText: root.tooltip
+        // Text too long for a side bar is turned to run along it.
+        readonly property bool sideways: vertical && labelWidth > barSize - 2
+        textRotation: sideways ? 90 : 0
+        fixedHeight: sideways ? labelWidth + 2 * scaledHorizontalMargin : -1
         // Waybar's "urgent"/"critical" classes are the one thing a proc
         // widget needs to shout about; the urgent token is what every other
         // widget in this shell already uses for that.

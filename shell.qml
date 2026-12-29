@@ -377,27 +377,27 @@ ShellRoot {
                 onClicked: PopoutManager.closeAll()
             }
 
+            // Each section is centred across the bar. Along it, one is at the
+            // start, one in the middle and one at the end.
             Section {
                 entries: Config.left
                 bar: barWindow
-                anchors.left: parent.left
-                anchors.leftMargin: Style.spacing.barPadding
-                anchors.verticalCenter: parent.verticalCenter
+                x: barWindow.vertical ? Math.round((parent.width - width) / 2) : Style.spacing.barPadding
+                y: barWindow.vertical ? Style.spacing.barPadding : Math.round((parent.height - height) / 2)
             }
 
             Section {
                 entries: Config.center
                 bar: barWindow
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.verticalCenter: parent.verticalCenter
+                x: Math.round((parent.width - width) / 2)
+                y: Math.round((parent.height - height) / 2)
             }
 
             Section {
                 entries: Config.right
                 bar: barWindow
-                anchors.right: parent.right
-                anchors.rightMargin: Style.spacing.barPadding
-                anchors.verticalCenter: parent.verticalCenter
+                x: barWindow.vertical ? Math.round((parent.width - width) / 2) : parent.width - width - Style.spacing.barPadding
+                y: barWindow.vertical ? parent.height - height - Style.spacing.barPadding : Math.round((parent.height - height) / 2)
             }
 
             PopupWindow {
@@ -412,8 +412,14 @@ ShellRoot {
                 implicitHeight: tooltipLabel.implicitHeight + 10
 
                 anchor.window: barWindow
-                anchor.rect.x: tooltip.target ? tooltip.target.mapToItem(null, 0, 0).x + tooltip.target.width / 2 - tooltip.implicitWidth / 2 : 0
-                anchor.rect.y: Config.position === "bottom" ? -tooltip.implicitHeight : Style.bar.sizeHorizontal
+                // Off the bar's inner edge, level with the middle of the widget.
+                // The compositor centres it on that point and keeps it on the
+                // screen.
+                readonly property point middle: target ? target.mapToItem(null, target.width / 2, target.height / 2) : Qt.point(0, 0)
+
+                anchor.gravity: barWindow.popoutEdge
+                anchor.rect.x: barWindow.vertical ? (Config.position === "left" ? barWindow.width : 0) : middle.x
+                anchor.rect.y: barWindow.vertical ? middle.y : (Config.position === "top" ? barWindow.height : 0)
 
                 Rectangle {
                     anchors.fill: parent

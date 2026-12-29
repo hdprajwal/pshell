@@ -59,11 +59,13 @@ BarWidget {
         return resolved !== "" ? resolved : root.byId(item);
     }
 
-    implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight
+    implicitWidth: icons.implicitWidth
+    implicitHeight: icons.implicitHeight
 
-    Row {
-        id: row
+    Grid {
+        id: icons
+        rows: root.vertical ? -1 : 1
+        columns: root.vertical ? 1 : -1
         spacing: cfg.spacing !== undefined ? cfg.spacing : 6
 
         Repeater {

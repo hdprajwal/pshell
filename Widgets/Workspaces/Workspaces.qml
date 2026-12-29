@@ -34,12 +34,14 @@ BarWidget {
         return base;
     }
 
-    implicitWidth: row.implicitWidth
-    implicitHeight: root.barSize
+    implicitWidth: root.vertical ? root.barSize : pills.implicitWidth
+    implicitHeight: root.vertical ? pills.implicitHeight : root.barSize
 
-    Row {
-        id: row
-        anchors.verticalCenter: parent.verticalCenter
+    Grid {
+        id: pills
+        anchors.centerIn: parent
+        rows: root.vertical ? -1 : 1
+        columns: root.vertical ? 1 : -1
         spacing: 2
 
         Repeater {
@@ -61,8 +63,7 @@ BarWidget {
                 readonly property bool focused: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.id === modelData
                 readonly property bool occupied: workspace !== null && workspace.toplevels.values.length > 0
 
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(root.barSize - 8, button.implicitWidth)
+                width: root.vertical ? root.barSize - 8 : Math.max(root.barSize - 8, button.implicitWidth)
                 height: root.barSize - 8
                 radius: 2
                 // Focused beats hover; hover beats idle. Never routed through

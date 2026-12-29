@@ -197,31 +197,37 @@ Panel {
                 root.toggle();
         }
 
-        Row {
+        Grid {
             id: content
             anchors.centerIn: parent
+            rows: button.vertical ? -1 : 1
+            columns: button.vertical ? 1 : -1
             spacing: Style.spacing.md
 
             Repeater {
                 model: root.barEntries
 
-                Row {
+                // On a side bar the reading is under its mark, without the
+                // percent sign, which does not fit.
+                Grid {
                     required property var modelData
 
                     readonly property bool warn: modelData.percent >= 0 && Math.round(modelData.percent * 100) >= root.warnThreshold
 
-                    spacing: Style.spacing.sm
+                    rows: button.vertical ? -1 : 1
+                    columns: button.vertical ? 1 : -1
+                    horizontalItemAlignment: Grid.AlignHCenter
+                    verticalItemAlignment: Grid.AlignVCenter
+                    spacing: button.vertical ? 0 : Style.spacing.sm
 
                     ProviderMark {
-                        anchors.verticalCenter: parent.verticalCenter
                         providerId: modelData.id
                         size: Style.bar.iconCanvas
                         fallbackColor: button.foreground
                     }
 
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.readingFor(modelData)
+                        text: button.vertical ? root.readingFor(modelData).replace("%", "") : root.readingFor(modelData)
                         color: parent.warn ? button.activeColor : button.foreground
                         font.family: button.fontFamily
                         font.pixelSize: button.barFontSize

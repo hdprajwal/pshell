@@ -49,6 +49,12 @@ QtObject {
         return "file://" + String(path).split("/").map(encodeURIComponent).join("/");
     }
 
+    // A date or time for a bar one word wide: "Mon 28 Dec  21:47" with each
+    // part on a line of its own.
+    function stackWords(text) {
+        return String(text || "").split(/[\s:.,;\/|\u00b7\u2013\u2014-]+/).filter(part => part !== "").join("\n");
+    }
+
     function shellQuote(value) {
         return "'" + String(value || "").replace(/'/g, "'\\''") + "'";
     }

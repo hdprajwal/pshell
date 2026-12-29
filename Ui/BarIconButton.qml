@@ -8,7 +8,8 @@ WidgetButton {
   property Component iconComponent: null
 
   // A bar entry is one or more icons and an optional label, laid out in a
-  // single centred row whose width the slot follows. Omarchy's version fits
+  // single centred row whose width the slot follows, or on a side bar a column
+  // whose height it follows. Omarchy's version fits
   // exactly one glyph in a square canvas, so anything else -- the control
   // centre's three status icons, the battery's percentage -- had to compute
   // its own slot width and remember to widen the canvas with it. Several
@@ -49,9 +50,13 @@ WidgetButton {
   fixedWidth: vertical ? -1 : Math.max(slotSize, content.implicitWidth + slotPadding)
   fixedHeight: vertical ? Math.max(slotSize, content.implicitHeight + slotPadding) : -1
 
-  Row {
+  Grid {
     id: content
     anchors.centerIn: parent
+    rows: root.vertical ? -1 : 1
+    columns: root.vertical ? 1 : -1
+    horizontalItemAlignment: Grid.AlignHCenter
+    verticalItemAlignment: Grid.AlignVCenter
     spacing: Style.spacing.sm
 
     Repeater {
@@ -60,7 +65,6 @@ WidgetButton {
       BarIcon {
         required property string modelData
 
-        anchors.verticalCenter: parent.verticalCenter
         iconSource: modelData
         size: root.opticalSize
         color: root.iconColor
@@ -68,7 +72,6 @@ WidgetButton {
     }
 
     BarIcon {
-      anchors.verticalCenter: parent.verticalCenter
       visible: root.iconSources.length === 0 && root.iconSource !== ""
       iconSource: root.iconSource
       size: root.opticalSize
@@ -81,7 +84,6 @@ WidgetButton {
       MaterialIcon {
         required property string modelData
 
-        anchors.verticalCenter: parent.verticalCenter
         name: modelData
         size: root.opticalSize
         color: root.iconColor
@@ -89,7 +91,6 @@ WidgetButton {
     }
 
     MaterialIcon {
-      anchors.verticalCenter: parent.verticalCenter
       visible: root.iconNames.length === 0 && root.iconName !== ""
       name: root.iconName
       size: root.opticalSize
@@ -100,7 +101,6 @@ WidgetButton {
     // the canvas it is given, and BarIndicator reads that measurement back.
     Item {
       id: opticalCanvas
-      anchors.verticalCenter: parent.verticalCenter
       visible: root.usingCanvas
       width: root.opticalSize
       height: root.opticalSize
@@ -133,8 +133,8 @@ WidgetButton {
     }
 
     Text {
-      anchors.verticalCenter: parent.verticalCenter
-      visible: root.label !== ""
+      // A side bar is one icon wide, so there it is the icon alone.
+      visible: root.label !== "" && !root.vertical
       // Labels carry SSIDs and the like, which anyone nearby can name;
       // plain text keeps markup in them from rendering.
       textFormat: Text.PlainText

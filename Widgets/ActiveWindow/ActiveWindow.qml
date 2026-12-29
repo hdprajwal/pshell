@@ -57,13 +57,34 @@ BarWidget {
 
     // Nothing focused collapses the slot, and Section.qml hides a slot with no
     // width, so the bar closes the gap on an empty workspace.
-    implicitWidth: root.toplevel ? content.implicitWidth : 0
-    implicitHeight: root.barSize
+    implicitWidth: root.toplevel ? (root.vertical ? root.barSize : content.implicitWidth) : 0
+    implicitHeight: root.vertical ? content.implicitHeight : root.barSize
     visible: root.toplevel !== null
+
+    // A side bar has room for the icon alone, whatever the settings say, and
+    // its tooltip has the rest.
+    readonly property string tooltipText: root.vertical ? [root.appName, root.title].filter(part => part !== "").join("\n") : ""
+
+    function syncTooltip() {
+        if (!root.bar)
+            return;
+        if (hover.hovered && root.visible && root.tooltipText !== "")
+            root.bar.showTooltip(root, root.tooltipText);
+        else
+            root.bar.hideTooltip(root);
+    }
+
+    onTooltipTextChanged: syncTooltip()
+    onVisibleChanged: syncTooltip()
+
+    HoverHandler {
+        id: hover
+        onHoveredChanged: root.syncTooltip()
+    }
 
     Row {
         id: content
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.centerIn: parent
         spacing: 6
 
         // A plain Image rather than BarIcon. BarIcon runs a ColorOverlay to
@@ -71,7 +92,7 @@ BarWidget {
         // tray and the battery and wrong for an application logo.
         Image {
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.showIcon && root.iconSource !== ""
+            visible: (root.showIcon || root.vertical) && root.iconSource !== ""
             source: root.iconSource
             width: Style.bar.iconCanvas
             height: Style.bar.iconCanvas
@@ -82,9 +103,20 @@ BarWidget {
             smooth: true
         }
 
+        // An app without an icon, on a side bar.
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.showAppName && root.appName !== ""
+            visible: root.vertical && root.iconSource === ""
+            textFormat: Text.PlainText
+            text: (root.appName || root.title || "?").charAt(0).toUpperCase()
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: root.bar ? root.bar.fontSize : Style.font.body
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !root.vertical && root.showAppName && root.appName !== ""
             textFormat: Text.PlainText
             text: root.appName
             color: Commons.Color.foreground
@@ -94,7 +126,7 @@ BarWidget {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.showAppName && root.appName !== "" && root.title !== ""
+            visible: !root.vertical && root.showAppName && root.appName !== "" && root.title !== ""
             text: "·"
             color: Commons.Color.muted
             font.family: Style.font.family
@@ -103,7 +135,7 @@ BarWidget {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.title !== ""
+            visible: !root.vertical && root.title !== ""
             // A browser tab puts the whole page title in here, so this needs a
             // ceiling or one window pushes every other widget off the bar.
             width: Math.min(implicitWidth, root.maxWidth)
