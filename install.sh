@@ -446,10 +446,18 @@ do_update() {
     git -C $checkout pull --rebase --autostash"
 
     check_edits
-    out=$(in_checkout merge --ff-only --autostash --no-overwrite-ignore "$new" 2>&1) || {
+    # Not merge --autostash: it drops edits that are only staged. Ctrl-C has to
+    # wait until the edits are back.
+    trap : HUP INT TERM
+    [ -z "$edits" ] || in_checkout reset --quiet --hard
+    status=0
+    out=$(in_checkout merge --ff-only --no-overwrite-ignore "$new" 2>&1) || status=$?
+    put_back_edits
+    trap - HUP INT TERM
+    if [ "$status" != 0 ]; then
         printf '%s\n' "$out" >&2
         die "nothing changed: git could not update the checkout"
-    }
+    fi
     note "new commits ($(in_checkout rev-list --count "$old..$new")):"
     in_checkout --no-pager log --no-decorate --format='      %h %s' "$old..$new"
     [ -z "$edits" ] || note "kept your local edits"
@@ -468,12 +476,27 @@ do_update() {
 # Tries the update on the local edits without touching a file. The commit
 # that holds them is kept under refs/pshell/local-edits as a backup.
 check_edits() {
+    # Git does not save these two, and would then write over them.
+    if in_checkout ls-files -v | grep -q '^[a-z]'; then
+        die "nothing changed: some files are marked assume-unchanged, which hides edits to them:
+$(in_checkout ls-files -v | sed -n 's/^[a-z] /    /p')
+Undo it with: git -C $checkout update-index --no-assume-unchanged <file>"
+    fi
+    in_checkout -c core.quotePath=false diff --name-only --no-renames --diff-filter=D HEAD \
+        | while IFS= read -r path; do
+            [ ! -d "$checkout/$path" ] || [ -L "$checkout/$path" ] || die "nothing changed: $path is now a directory. Move it, then try again."
+            while path=$(dirname "$path") && [ "$path" != . ]; do
+                [ -d "$checkout/$path" ] && [ ! -L "$checkout/$path" ] || [ ! -e "$checkout/$path" ] \
+                    || die "nothing changed: $path is no longer a directory. Move it, then try again."
+            done
+        done
+
     edits=$(in_checkout stash create) || die "nothing changed: git could not save your local edits"
     [ -n "$edits" ] || return 0
     in_checkout update-ref refs/pshell/local-edits "$edits"
 
     status=0
-    out=$(in_checkout merge-tree --write-tree --name-only --no-messages \
+    out=$(in_checkout -c core.quotePath=false merge-tree --write-tree --name-only --no-messages \
         --merge-base="$old" "$edits" "$new" 2>&1) || status=$?
     case $status in
         0) ;;
@@ -485,19 +508,32 @@ $out" ;;
     esac
 }
 
+# Staged edits stay staged, unless the update changed the lines around them.
+# Then the edits also go in the stash, since the staged version is only there.
+put_back_edits() {
+    [ -n "$edits" ] || return 0
+    ! in_checkout stash apply --quiet --index "$edits" >/dev/null 2>&1 || return 0
+    in_checkout stash store -m "pshell update" "$edits"
+    if in_checkout stash apply --quiet "$edits" >/dev/null 2>&1; then
+        warn "your staged edits are no longer staged. A copy from before is in: git -C $checkout stash list"
+    else
+        warn "could not put your local edits back. They are safe in: git -C $checkout stash list"
+    fi
+}
+
 restart_failed() {
     # It can also fail with the shell still up, such as when it just locked.
-    if "$checkout/bin/pshell" lock isLocked >/dev/null 2>&1; then
-        die "pshell is updated, but the shell was not restarted. Run: pshell restart"
-    fi
+    case $("$checkout/bin/pshell" lock isLocked 2>/dev/null) in
+        true|false) die "pshell is updated, but the shell was not restarted. Run: pshell restart" ;;
+    esac
 
     say "The new version did not start, going back to the old one"
     # The old version may have no restart command, so the new one's is used.
     script=$(mktemp)
     in_checkout show "$new:bin/pshell" >"$script"
+    trap : HUP INT TERM
     in_checkout reset --quiet --hard "$old"
-    [ -z "$edits" ] || in_checkout stash apply --quiet --index "$edits" \
-        || warn "could not put your local edits back. They are safe: git -C $checkout stash apply $edits"
+    put_back_edits
     build_helper
     if PSHELL_DIR=$checkout sh "$script" restart; then
         rm -f "$script"

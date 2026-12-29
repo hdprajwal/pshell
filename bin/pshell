@@ -269,8 +269,12 @@ instance_pid() {
     qs list -p "$dir" 2>/dev/null | sed -n 's/^ *Process ID: //p' | head -n 1
 }
 
+# Not by exit code: qs exits 0 for "Target not found" and "Not ready" too.
 answers() {
-    qs -p "$dir" ipc call pshell.lock isLocked >/dev/null 2>&1
+    case $(qs -p "$dir" ipc call pshell.lock isLocked 2>/dev/null) in
+    true | false) return 0 ;;
+    *) return 1 ;;
+    esac
 }
 
 # The new shell gets the environment the old one was started with, not this
@@ -308,8 +312,9 @@ restart() {
 
     # MALLOC_CONF is left out because the old value would hide a new default.
     # The rest is what Quickshell sets when it restarts itself after a crash.
+    # The size is for xargs, which would split a large one over two shells.
     # shellcheck disable=SC2016 # expanded by the inner sh
-    out=$(cd "$HOME" && xargs -0 sh -c 'exec env -i "$@" \
+    out=$(cd "$HOME" && xargs -0 -s 1500000 sh -c 'exec env -i "$@" \
         env -u MALLOC_CONF -u __QUICKSHELL_CRASH_INFO_FD \
         -u __QUICKSHELL_CRASH_DUMP_FD -u __QUICKSHELL_CRASH_DUMP_PID \
         -u __QUICKSHELL_CRASH_LOG_FD -u __QUICKSHELL_CRASH_SIGNAL \

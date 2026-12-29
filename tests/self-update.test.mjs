@@ -32,6 +32,7 @@ list*) [ -z "$pid" ] || printf 'Instance x:\\n  Process ID: %s\\n' "$pid" ;;
 kill*) [ -e "${root}/stuck" ] || { kill "$pid"; rm "${pidFile}"; } ;;
 *isLocked)
     [ -n "$pid" ] || { echo "No running instances"; exit 255; }
+    if grep -q unready "$2/shell.qml"; then echo "Not ready to accept queries yet."; exit 0; fi
     if [ -e "${root}/locked" ]; then echo true; else echo false; fi ;;
 *--daemonize)
     if grep -q broken "$2/shell.qml"; then echo "Failed to load configuration"; exit 0; fi
@@ -237,6 +238,10 @@ test("local edits are kept, also in a file the update changes", t => {
     writeFileSync(join(box.checkout, "Widget.qml"), lines({ 29: "mine" }));
     writeFileSync(join(box.checkout, "Other.qml"), "mine too\n");
     writeFileSync(join(box.checkout, "untracked.txt"), "note\n");
+    // Staged in one version, with another in the working tree.
+    writeFileSync(join(box.checkout, ".gitignore"), "staged\n");
+    box.git(box.checkout, "add", ".gitignore");
+    writeFileSync(join(box.checkout, ".gitignore"), "config.json\nnotes\n");
     box.commit("Second", { "Widget.qml": lines({ 2: "theirs" }) });
 
     const r = pshell(box, ["self-update"]);
@@ -245,6 +250,8 @@ test("local edits are kept, also in a file the update changes", t => {
     assert.equal(read(box, "Widget.qml"), lines({ 2: "theirs", 29: "mine" }));
     assert.equal(read(box, "Other.qml"), "mine too\n");
     assert.equal(read(box, "untracked.txt"), "note\n");
+    assert.equal(box.git(box.checkout, "show", ":.gitignore"), "staged");
+    assert.equal(read(box, ".gitignore"), "config.json\nnotes\n");
     assert.equal(box.git(box.checkout, "stash", "list"), "");
     assert.match(r.stdout, /kept your local edits/);
 });
@@ -268,6 +275,7 @@ test("a new file that would replace an untracked or ignored one stops it", t => 
         const pid = startShell(box);
         writeFileSync(join(box.checkout, name), "mine\n");
         writeFileSync(join(box.checkout, "Other.qml"), "edited\n");
+        box.git(box.checkout, "add", "Other.qml");
         writeFileSync(join(box.upstream, name), "theirs\n");
         box.git(box.upstream, "add", "-f", name);
         box.commit("Second", {});
@@ -280,6 +288,77 @@ test("a new file that would replace an untracked or ignored one stops it", t => 
         assert.equal(read(box, name), "mine\n");
         assertUntouched(box, before, pid);
     }
+});
+
+test("a staged version that no longer applies is kept in the stash", t => {
+    const box = sandbox(t);
+    startShell(box);
+    writeFileSync(join(box.checkout, "Widget.qml"), lines({ 2: "staged" }));
+    box.git(box.checkout, "add", "Widget.qml");
+    writeFileSync(join(box.checkout, "Widget.qml"), lines({ 29: "mine" }));
+    box.commit("Second", { "Widget.qml": lines({ 2: "theirs" }) });
+
+    const r = pshell(box, ["self-update"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(read(box, "Widget.qml"), lines({ 2: "theirs", 29: "mine" }));
+    assert.match(r.stderr, /no longer staged/);
+    assert.equal(box.git(box.checkout, "show", "stash@{0}^2:Widget.qml") + "\n", lines({ 2: "staged" }));
+});
+
+test("edits git would not save stop the update", t => {
+    const cases = [
+        [box => {
+            box.git(box.checkout, "update-index", "--assume-unchanged", "Other.qml");
+            writeFileSync(join(box.checkout, "Other.qml"), "hidden\n");
+        }, "Other.qml", "hidden\n", /assume-unchanged.*\n\s+Other\.qml/],
+        [box => {
+            rmSync(join(box.checkout, "Other.qml"));
+            mkdirSync(join(box.checkout, "Other.qml"));
+            writeFileSync(join(box.checkout, "Other.qml", "inner"), "mine\n");
+        }, "Other.qml/inner", "mine\n", /Other\.qml is now a directory/],
+        [box => {
+            rmSync(join(box.checkout, "cmd"), { recursive: true });
+            writeFileSync(join(box.checkout, "cmd"), "mine\n");
+        }, "cmd", "mine\n", /cmd is no longer a directory/],
+    ];
+    for (const [arrange, file, content, message] of cases) {
+        const box = sandbox(t);
+        const pid = startShell(box);
+        writeFileSync(join(box.checkout, "Widget.qml"), lines({ 29: "mine" }));
+        arrange(box);
+        box.commit("Second", { "shell.qml": "// two\n" });
+        const before = snapshot(box);
+
+        const r = pshell(box, ["self-update"]);
+        assert.equal(r.status, 1, r.stdout);
+        assert.match(r.stderr, message);
+        assert.equal(read(box, file), content);
+        assertUntouched(box, before, pid);
+    }
+});
+
+test("a new version that runs but never answers is undone too", t => {
+    const box = sandbox(t);
+    startShell(box);
+    box.commit("Second", { "shell.qml": "unready\n" });
+    const before = snapshot(box);
+    const r = pshell(box, ["self-update"]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /the update was undone/);
+    assertUntouched(box, before, running(box));
+    assert.ok(running(box));
+});
+
+test("a very large environment still starts one shell", t => {
+    const box = sandbox(t);
+    writeFileSync(join(box.runtime, "pshell-restart.env"),
+        Object.entries({ PATH: box.env.PATH, HOME: box.home }).map(([k, v]) => `${k}=${v}\0`).join("")
+        + Array.from({ length: 4000 }, (_, i) => `V${i}=${"x".repeat(50)}\0`).join(""));
+    const r = pshell(box, ["restart"]);
+    assert.equal(r.status, 0, r.stderr);
+    const env = readFileSync(join(box.root, "started.env"), "utf8");
+    assert.match(env, /^V0=/m);
+    assert.match(env, /^V3999=/m);
 });
 
 test("another branch, local commits, no remote and a locked screen each stop it", t => {
